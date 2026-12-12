@@ -1,0 +1,555 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { Core, DocState, DragPayload, HFSettings, PageItem } from "./lib/types";
+import { loadSource, pageDims, uid, type PdfSource } from "./lib/pdf";
+import { defaultHF } from "./lib/headerFooter";
+import { buildPdf, downloadBytes } from "./lib/export";
+import { makeSample, type SampleKind } from "./lib/samples";
+import { registerUiFonts } from "./lib/pdfText";
+
+export interface UIState {
+  mode: "organize" | "view";
+  split: boolean;
+  activeId: string | null;
+  splitId: string | null;
+  focus: 0 | 1;
+  /** thumbnail cell width in px */
+  thumb: number;
+  /** when true, dragging between files copies instead of moving */
+  copyMode: boolean;
+}
+
+interface HistoryEntry {
+  label: string;
+  core: Core;
+}
+
+interface Toast {
+  id: number;
+  msg: string;
+  action?: { label: string; run: () => void };
+}
+
+export interface TransferOpts {
+  fromDoc: string;
+  ids: string[];
+  toDoc: string | "new";
+  index: number;
+  copy: boolean;
+}
+
+interface Store {
+  docs: DocState[];
+  ui: UIState;
+  setUI: (patch: Partial<UIState>) => void;
+  active?: DocState;
+  second?: DocState;
+  target?: DocState;
+  showDoc: (id: string) => void;
+  getSelection: (docId: string) => string[];
+  setSelection: (docId: string, ids: string[]) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  undoLabel?: string;
+  redoLabel?: string;
+  undo: () => void;
+  redo: () => void;
+  openFiles: (files: File[], at?: { docId: string; index: number }) => Promise<void>;
+  addSample: (kind: SampleKind) => Promise<void>;
+  closeDoc: (id: string) => void;
+  rotate: (docId: string, ids: string[], delta: number) => void;
+  remove: (docId: string, ids: string[]) => void;
+  duplicate: (docId: string, ids: string[]) => void;
+  insertBlank: (docId: string, index: number) => void;
+  transfer: (o: TransferOpts) => string | null;
+  extract: (docId: string, ids: string[]) => void;
+  reorderEdge: (docId: string, ids: string[], edge: "start" | "end") => void;
+  setHF: (docId: string, hf: HFSettings, all: boolean) => void;
+  save: (docId: string) => Promise<void>;
+  busy: string | null;
+  toast: Toast | null;
+  notify: (msg: string, action?: Toast["action"]) => void;
+  drag: DragPayload | null;
+  setDrag: (d: DragPayload | null) => void;
+  /** page the viewer should scroll to */
+  goto: { docId: string; index: number; nonce: number } | null;
+  openInViewer: (docId: string, index: number) => void;
+}
+
+const Ctx = createContext<Store | null>(null);
+
+export function useStore(): Store {
+  const s = useContext(Ctx);
+  if (!s) throw new Error("Store missing");
+  return s;
+}
+
+function pagesFromSource(src: PdfSource): PageItem[] {
+  return src.sizes.map((s, i) => ({ id: uid("p"), src: src.id, index: i, rotation: 0, w: s.w, h: s.h }));
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [hist, setHist] = useState<{ present: Core; past: HistoryEntry[]; future: HistoryEntry[] }>({
+    present: { docs: [] },
+    past: [],
+    future: [],
+  });
+  const [ui, setUi] = useState<UIState>({
+    mode: "organize",
+    split: false,
+    activeId: null,
+    splitId: null,
+    focus: 0,
+    thumb: 168,
+    copyMode: false,
+  });
+  const [selection, setSelectionState] = useState<Record<string, string[]>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [drag, setDragState] = useState<DragPayload | null>(null);
+  const [goto, setGoto] = useState<Store["goto"]>(null);
+  const newDocCounter = useRef(0);
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    registerUiFonts();
+  }, []);
+
+  const docs = hist.present.docs;
+
+  const active = docs.find((d) => d.id === ui.activeId) ?? docs[0];
+  const second = ui.split ? (docs.find((d) => d.id === ui.splitId && d.id !== active?.id) ?? docs.find((d) => d.id !== active?.id)) : undefined;
+  const target = ui.split && ui.focus === 1 && second ? second : active;
+
+  const setUI = useCallback((patch: Partial<UIState>) => setUi((u) => ({ ...u, ...patch })), []);
+
+  const notify = useCallback((msg: string, action?: Toast["action"]) => {
+    window.clearTimeout(toastTimer.current);
+    setToast({ id: Date.now(), msg, action });
+    toastTimer.current = window.setTimeout(() => setToast(null), action ? 6000 : 3500);
+  }, []);
+
+  const commit = useCallback((label: string, fn: (c: Core) => Core) => {
+    setHist((h) => {
+      const next = fn(h.present);
+      if (next === h.present) return h;
+      return { present: next, past: [...h.past.slice(-99), { label, core: h.present }], future: [] };
+    });
+  }, []);
+
+  const showDoc = useCallback((id: string) => {
+    setUi((u) => {
+      if (u.split && u.focus === 1) return { ...u, splitId: id };
+      return { ...u, activeId: id };
+    });
+  }, []);
+
+  const setSelection = useCallback((docId: string, ids: string[]) => {
+    setSelectionState((s) => ({ ...s, [docId]: ids }));
+  }, []);
+
+  const getSelection = useCallback(
+    (docId: string) => {
+      const doc = docs.find((d) => d.id === docId);
+      if (!doc) return [];
+      const set = new Set(selection[docId] ?? []);
+      return doc.pages.filter((p) => set.has(p.id)).map((p) => p.id);
+    },
+    [docs, selection],
+  );
+
+  const undo = useCallback(() => {
+    setHist((h) => {
+      const last = h.past[h.past.length - 1];
+      if (!last) return h;
+      return {
+        present: last.core,
+        past: h.past.slice(0, -1),
+        future: [{ label: last.label, core: h.present }, ...h.future],
+      };
+    });
+  }, []);
+
+  const redo = useCallback(() => {
+    setHist((h) => {
+      const first = h.future[0];
+      if (!first) return h;
+      return {
+        present: first.core,
+        past: [...h.past, { label: first.label, core: h.present }],
+        future: h.future.slice(1),
+      };
+    });
+  }, []);
+
+  const updateDoc = (core: Core, docId: string, fn: (d: DocState) => DocState): Core => {
+    let changed = false;
+    const next = core.docs.map((d) => {
+      if (d.id !== docId) return d;
+      changed = true;
+      return fn(d);
+    });
+    return changed ? { docs: next } : core;
+  };
+
+  const makeDoc = (name: string, pages: PageItem[]): DocState => ({
+    id: uid("d"),
+    name,
+    pages,
+    hf: defaultHF(),
+    dirty: false,
+  });
+
+  const openFiles = useCallback<Store["openFiles"]>(
+    async (files, at) => {
+      const pdfs = files.filter((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+      if (!pdfs.length) {
+        notify("Wybierz plik w formacie PDF.");
+        return;
+      }
+      let first = true;
+      let offset = 0;
+      for (const file of pdfs) {
+        setBusy(`Wczytywanie „${file.name}”…`);
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const src = await loadSource(file.name, bytes);
+          const pages = pagesFromSource(src);
+          if (at) {
+            const insertAt = at.index + offset;
+            offset += pages.length;
+            commit(`Wstaw strony z „${file.name}”`, (c) =>
+              updateDoc(c, at.docId, (d) => {
+                const list = d.pages.slice();
+                list.splice(Math.min(insertAt, list.length), 0, ...pages);
+                return { ...d, pages: list, dirty: true };
+              }),
+            );
+            setSelection(at.docId, pages.map((p) => p.id));
+            notify(`Wstawiono ${pages.length} str. z „${file.name}”`);
+          } else {
+            const doc = makeDoc(file.name, pages);
+            commit(`Otwórz „${file.name}”`, (c) => ({ docs: [...c.docs, doc] }));
+            if (first) showDoc(doc.id);
+            first = false;
+          }
+        } catch (e) {
+          notify((e as Error).message);
+        }
+      }
+      setBusy(null);
+    },
+    [commit, notify, setSelection, showDoc],
+  );
+
+  const addSample = useCallback<Store["addSample"]>(
+    async (kind) => {
+      setBusy("Generowanie przykładowego PDF…");
+      try {
+        const { name, bytes } = await makeSample(kind);
+        const src = await loadSource(name, bytes);
+        const doc = makeDoc(name, pagesFromSource(src));
+        commit(`Otwórz „${name}”`, (c) => ({ docs: [...c.docs, doc] }));
+        showDoc(doc.id);
+      } catch (e) {
+        notify((e as Error).message);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [commit, notify, showDoc],
+  );
+
+  const closeDoc = useCallback(
+    (id: string) => {
+      const doc = docs.find((d) => d.id === id);
+      if (!doc) return;
+      if (doc.dirty && !window.confirm(`„${doc.name}” ma niezapisane zmiany. Zamknąć mimo to?`)) return;
+      commit(`Zamknij „${doc.name}”`, (c) => ({ docs: c.docs.filter((d) => d.id !== id) }));
+    },
+    [commit, docs],
+  );
+
+  const rotate = useCallback<Store["rotate"]>(
+    (docId, ids, delta) => {
+      if (!ids.length) return;
+      const set = new Set(ids);
+      commit(delta > 0 ? "Obróć strony w prawo" : "Obróć strony w lewo", (c) =>
+        updateDoc(c, docId, (d) => ({
+          ...d,
+          dirty: true,
+          pages: d.pages.map((p) => (set.has(p.id) ? { ...p, rotation: (((p.rotation + delta) % 360) + 360) % 360 } : p)),
+        })),
+      );
+    },
+    [commit],
+  );
+
+  const remove = useCallback<Store["remove"]>(
+    (docId, ids) => {
+      if (!ids.length) return;
+      const set = new Set(ids);
+      commit(ids.length > 1 ? "Usuń strony" : "Usuń stronę", (c) =>
+        updateDoc(c, docId, (d) => ({ ...d, dirty: true, pages: d.pages.filter((p) => !set.has(p.id)) })),
+      );
+      setSelectionState((s) => ({ ...s, [docId]: (s[docId] ?? []).filter((id) => !set.has(id)) }));
+    },
+    [commit],
+  );
+
+  const duplicate = useCallback<Store["duplicate"]>(
+    (docId, ids) => {
+      if (!ids.length) return;
+      const set = new Set(ids);
+      const doc = docs.find((d) => d.id === docId);
+      if (!doc) return;
+      const copies = new Map(ids.map((id) => [id, uid("p")]));
+      commit("Duplikuj strony", (c) =>
+        updateDoc(c, docId, (d) => {
+          const list: PageItem[] = [];
+          for (const p of d.pages) {
+            list.push(p);
+            if (set.has(p.id)) list.push({ ...p, id: copies.get(p.id)! });
+          }
+          return { ...d, dirty: true, pages: list };
+        }),
+      );
+      setSelection(docId, Array.from(copies.values()));
+    },
+    [commit, docs, setSelection],
+  );
+
+  const insertBlank = useCallback<Store["insertBlank"]>(
+    (docId, index) => {
+      const id = uid("p");
+      commit("Wstaw pustą stronę", (c) =>
+        updateDoc(c, docId, (d) => {
+          const nb = d.pages[Math.max(0, Math.min(index - 1, d.pages.length - 1))] ?? d.pages[0];
+          const dims = nb ? pageDims(nb) : { w: 595, h: 842 };
+          const blank: PageItem = { id, src: null, index: 0, rotation: 0, w: dims.w, h: dims.h };
+          const list = d.pages.slice();
+          list.splice(Math.max(0, Math.min(index, list.length)), 0, blank);
+          return { ...d, dirty: true, pages: list };
+        }),
+      );
+      setSelection(docId, [id]);
+    },
+    [commit, setSelection],
+  );
+
+  const transfer = useCallback<Store["transfer"]>(
+    (o) => {
+      if (!o.ids.length) return null;
+      const idSet = new Set(o.ids);
+      const idMap = new Map(o.ids.map((id) => [id, o.copy ? uid("p") : id]));
+      const toId = o.toDoc === "new" ? uid("d") : o.toDoc;
+      const sameDoc = toId === o.fromDoc;
+      let newName = "";
+      const label = sameDoc
+        ? o.copy
+          ? "Kopiuj strony"
+          : "Zmień kolejność stron"
+        : o.copy
+          ? "Kopiuj strony do innego pliku"
+          : "Przenieś strony do innego pliku";
+      newDocCounter.current += o.toDoc === "new" ? 1 : 0;
+      const counter = newDocCounter.current;
+
+      commit(label, (core) => {
+        const from = core.docs.find((d) => d.id === o.fromDoc);
+        if (!from) return core;
+        const moving = from.pages.filter((p) => idSet.has(p.id));
+        if (!moving.length) return core;
+        const placed = moving.map((p) => ({ ...p, id: idMap.get(p.id)! }));
+
+        if (sameDoc) {
+          let pages: PageItem[];
+          if (o.copy) {
+            pages = from.pages.slice();
+            pages.splice(o.index, 0, ...placed);
+          } else {
+            const before = from.pages.slice(0, o.index).filter((p) => idSet.has(p.id)).length;
+            const rest = from.pages.filter((p) => !idSet.has(p.id));
+            pages = rest.slice();
+            pages.splice(o.index - before, 0, ...placed);
+            if (pages.every((p, i) => p.id === from.pages[i].id)) return core;
+          }
+          return updateDoc(core, from.id, (d) => ({ ...d, pages, dirty: true }));
+        }
+
+        let docsNext = core.docs.map((d) => {
+          if (d.id === from.id && !o.copy) {
+            return { ...d, dirty: true, pages: d.pages.filter((p) => !idSet.has(p.id)) };
+          }
+          return d;
+        });
+        if (o.toDoc === "new") {
+          newName = `Nowy dokument ${counter}.pdf`;
+          docsNext = [...docsNext, { id: toId, name: newName, pages: placed, hf: defaultHF(), dirty: true }];
+        } else {
+          docsNext = docsNext.map((d) => {
+            if (d.id !== toId) return d;
+            const pages = d.pages.slice();
+            pages.splice(Math.max(0, Math.min(o.index, pages.length)), 0, ...placed);
+            return { ...d, dirty: true, pages };
+          });
+        }
+        return { docs: docsNext };
+      });
+
+      setSelectionState((s) => {
+        const next = { ...s, [toId]: Array.from(idMap.values()) };
+        if (!sameDoc && !o.copy) next[o.fromDoc] = (s[o.fromDoc] ?? []).filter((id) => !idSet.has(id));
+        return next;
+      });
+      return toId;
+    },
+    [commit],
+  );
+
+  const extract = useCallback<Store["extract"]>(
+    (docId, ids) => {
+      if (!ids.length) return;
+      const toId = transfer({ fromDoc: docId, ids, toDoc: "new", index: 0, copy: true });
+      if (toId) {
+        notify(`Wyodrębniono ${ids.length} str. do nowego pliku`, { label: "Pokaż", run: () => showDoc(toId) });
+      }
+    },
+    [notify, showDoc, transfer],
+  );
+
+  const reorderEdge = useCallback<Store["reorderEdge"]>(
+    (docId, ids, edge) => {
+      const doc = docs.find((d) => d.id === docId);
+      if (!doc || !ids.length) return;
+      transfer({ fromDoc: docId, ids, toDoc: docId, index: edge === "start" ? 0 : doc.pages.length, copy: false });
+    },
+    [docs, transfer],
+  );
+
+  const setHF = useCallback<Store["setHF"]>(
+    (docId, hf, all) => {
+      commit("Nagłówek i stopka", (c) => ({
+        docs: c.docs.map((d) => (all || d.id === docId ? { ...d, hf, dirty: true } : d)),
+      }));
+    },
+    [commit],
+  );
+
+  const save = useCallback<Store["save"]>(
+    async (docId) => {
+      const doc = docs.find((d) => d.id === docId);
+      if (!doc) return;
+      if (!doc.pages.length) {
+        notify("Dokument nie zawiera stron.");
+        return;
+      }
+      setBusy(`Zapisywanie „${doc.name}”…`);
+      try {
+        await registerUiFonts();
+        const bytes = await buildPdf(doc);
+        downloadBytes(doc.name, bytes);
+        setHist((h) => ({
+          ...h,
+          present: { docs: h.present.docs.map((d) => (d.id === docId ? { ...d, dirty: false } : d)) },
+        }));
+        notify(`Zapisano „${doc.name}”`);
+      } catch (e) {
+        notify(`Nie udało się zapisać pliku: ${(e as Error).message}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [docs, notify],
+  );
+
+  const setDrag = useCallback((d: DragPayload | null) => setDragState(d), []);
+
+  const openInViewer = useCallback((docId: string, index: number) => {
+    setGoto({ docId, index, nonce: Date.now() });
+    setUi((u) => ({ ...u, mode: "view", ...(u.split && u.focus === 1 ? { splitId: docId } : { activeId: docId }) }));
+  }, []);
+
+  const value: Store = useMemo(
+    () => ({
+      docs,
+      ui,
+      setUI,
+      active,
+      second,
+      target,
+      showDoc,
+      getSelection,
+      setSelection,
+      canUndo: hist.past.length > 0,
+      canRedo: hist.future.length > 0,
+      undoLabel: hist.past[hist.past.length - 1]?.label,
+      redoLabel: hist.future[0]?.label,
+      undo,
+      redo,
+      openFiles,
+      addSample,
+      closeDoc,
+      rotate,
+      remove,
+      duplicate,
+      insertBlank,
+      transfer,
+      extract,
+      reorderEdge,
+      setHF,
+      save,
+      busy,
+      toast,
+      notify,
+      drag,
+      setDrag,
+      goto,
+      openInViewer,
+    }),
+    [
+      docs,
+      ui,
+      setUI,
+      active,
+      second,
+      target,
+      showDoc,
+      getSelection,
+      setSelection,
+      hist.past,
+      hist.future,
+      undo,
+      redo,
+      openFiles,
+      addSample,
+      closeDoc,
+      rotate,
+      remove,
+      duplicate,
+      insertBlank,
+      transfer,
+      extract,
+      reorderEdge,
+      setHF,
+      save,
+      busy,
+      toast,
+      notify,
+      drag,
+      setDrag,
+      goto,
+      openInViewer,
+    ],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
