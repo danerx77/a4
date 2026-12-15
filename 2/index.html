@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PdfCraft – edytuj, organizuj i drukuj PDF</title>
+  </head>
+  <body>
+    <div id="root">
+      <div id="boot" style="font-family:system-ui,sans-serif;color:#555;display:flex;height:100vh;align-items:center;justify-content:center;flex-direction:column;gap:8px;text-align:center;padding:24px">
+        <b style="font-size:18px;color:#222">PdfCraft</b>
+        <span id="boot-msg">Ładowanie aplikacji…</span>
+        <noscript>Ta aplikacja wymaga włączonej obsługi JavaScript.</noscript>
+      </div>
+    </div>
+    <script>
+      // Shown only when the app fails to start (e.g. very old browser) – the page never stays silently blank.
+      window.addEventListener("error", function (e) {
+        var m = document.getElementById("boot-msg");
+        if (m) m.textContent = "Nie udało się uruchomić aplikacji: " + (e.message || "błąd") + ". Użyj aktualnej wersji Chrome, Edge, Firefox lub Safari.";
+      });
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
