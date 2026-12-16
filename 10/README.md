@@ -1,0 +1,92 @@
+# PdfCraft
+
+Edytor, organizer i drukarka plików PDF (React + Vite + Tailwind). Wszystko działa lokalnie.
+
+## Uruchamianie (Windows)
+
+| Plik            | Co robi                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| uruchom.bat     | instaluje zależności (1. raz) i uruchamia aplikację w przeglądarce (http://localhost:5173)                       |
+| buduj-exe.bat   | buduje aplikację i tworzy przenośny plik `release\PdfCraft.exe` (Electron) z własną ikoną                         |
+| debuguj-exe.bat | uruchamia aplikację desktopową z DevTools i logami w konsoli (bez budowania EXE) albo gotowy EXE w trybie debug  |
+
+Wymagany jest Node.js (https://nodejs.org).
+
+### Wersja EXE – otwieranie plików PDF
+
+* Aplikacja używa wersji „legacy” biblioteki pdf.js, która działa także w starszym Chromium wbudowanym w Electron
+  (poprzednia wersja otwierała PDF-y w przeglądarce, ale nie w zbudowanym EXE).
+* Plik PDF możesz otworzyć też z Eksploratora: przeciągnij go na `PdfCraft.exe` albo wybierz
+  *Otwórz za pomocą → PdfCraft.exe*. Jeśli program już działa, plik otworzy się w nowej karcie.
+* Ikona: `desktop/build/icon.ico` (okno i plik EXE), `desktop/build/icon.png`.
+* W razie problemów uruchom `debuguj-exe.bat` (F12 = DevTools) – błędy są wypisywane w konsoli.
+
+## Funkcje
+
+* Paski: Plik / Edycja / Widok / Podpisz / Okno / Pomoc oraz panel **Wszystkie narzędzia**.
+* **Drukuj** (Ctrl+P): zakres stron, kolor / skala szarości / czarno-biały z progiem, druk dwustronny (także od wybranej strony),
+  automatyczny dobór papieru, skala, wiele stron na arkuszu, *Drukuj jako obraz*, podgląd na żywo.
+* **Wydruk strona po stronie…**: osobne ustawienia dla każdej strony. Dla stron z kilkoma kopiami można wybrać
+  *Osobno dla każdej kopii* – kopia 1, 2, 3… mają wtedy własny kolor, papier, dwustronność, orientację i skalę
+  (np. kopia 1 w kolorze na A3, kopia 2 czarno-biała na A4). Ustawienia zapisują się jako nazwane profile.
+* **Edytuj PDF** (panel jak w Acrobacie): czcionka, rozmiar, kolor, listy punktowane i numerowane, wyrównanie,
+  pogrubienie / kursywa / podkreślenie, indeks górny i dolny, interlinia, odstęp znaków, skala pozioma;
+  modyfikowanie strony (obrót, wstawienie pustej, usunięcie, wyodrębnienie), dodawanie **tekstu**, **obrazów**,
+  **łączy**, **znaku wodnego** oraz **nagłówka i stopki** (Dodaj / Zaktualizuj / Usuń).
+* **Połącz pliki**: osobny ekran z krokami *Wybierz pliki → Zmień kolejność stron → Połącz*, widok kafelków / listy /
+  wszystkich stron, przeciąganie plików i stron, przeciąganie plików z Eksploratora.
+
+## Nowości
+
+* **Wydruk strona po stronie** – na górze, za *Dwustr. od str.*, są przełączniki **Kopia 1 · 2 · 3…**. Wybrana kopia zmienia widok siatki (kolor / papier / dwustronność dla tej kopii) i ustawienia domyślne. Dla kopii 2, 3… wybierasz **Jak kopia 1** albo **Własne ustawienia** (tak samo w panelu strony: *Źródło ustawień kopii*). Przycisk *Egz. stron* ustawia liczbę kopii wszystkich stron naraz.
+* **Skala podglądu** w oknie strona po stronie: suwak 30–320 %, presety *Przegląd / Normalnie / Szczegóły*, wybór liczby kolumn i Ctrl + kółko myszy.
+* **Nagłówek i stopka** – podgląd całej strony (z przełącznikiem *Góra i dół*), skala podglądu, **Importuj… / Eksportuj… / Eksportuj wszystkie** zapisanych ustawień (plik `.hfsettings.json`).
+* **Drukuj** – wybór **drukarki** (w wersji EXE lista drukarek systemowych i druk bez okna systemowego; w przeglądarce wybór w oknie systemu).
+* **Podpisy cyfrowe** (menu *Podpisz*): podpisywanie certyfikatem `.p12 / .pfx` (podpis widoczny lub niewidoczny, PKCS#7 `adbe.pkcs7.detached`), weryfikacja podpisów (integralność, zmiany po podpisaniu, łańcuch certyfikatów), tworzenie własnych certyfikatów, **lista zaufanych certyfikatów** (Dodaj do zaufanych / Pokaż certyfikat / Eksportuj certyfikat, import `.cer/.crt/.pem`).
+
+## Połączone projekty 5 + 6 (ta wersja)
+
+Ta wersja łączy Vite/Electron z `a4/5` (pliki `.bat`, `PdfCraft.exe`) z nowościami z `a4/6` (komentarze jak w Adobe, panel boczny,
+pasek podpisów, otwieranie z adresu URL). Next.js nie jest już potrzebny – adres URL jest pobierany przez Electron (IPC `pdfcraft:fetch-url`,
+bez CORS i z ochroną SSRF). W przeglądarce działa to tylko dla serwerów z CORS.
+
+* **Podpis elektroniczny – zielony ptaszek**: `Plik → Utwórz → Przykład: Umowa podpisana cyfrowo` (`src/lib/samples.ts`) tworzy PDF z prawdziwym
+  podpisem PKCS#7. Status zaczyna jako żółty **?** (podpisujący nieznany) → po **Dodaj do zaufanych** zmienia się na zielony **✓**.
+  *Umowa zmieniona po podpisaniu* zawsze zostaje czerwona **✗** (zaufanie nie naprawia uszkodzonego podpisu).
+* **Drukowanie jak w Adobe**: *Dopasuj*, *Zmniejsz zbyt duże strony*, *Rzeczywisty rozmiar* i *Własna skala* działają względem obszaru, który drukarka
+  faktycznie drukuje (**Obszar drukarki**, domyślnie 4,2 mm). Podgląd pokazuje `Skaluj: xx%`, rozmiar arkusza oraz zakreskowane marginesy drukarki
+  (można je wyłączyć). Przy „Rzeczywisty rozmiar” program ostrzega, że zawartość przy brzegu zostanie obcięta.
+  Jakość: 150 – **1200 dpi** (domyślnie 300), renderowanie z wygładzaniem, JPEG 98 % / PNG dla czarno-białych; w EXE rozdzielczość trafia też do sterownika.
+* **Paski i narzędzia**: przycisk **…** na końcu paska narzędzi → *Dostosuj pasek narzędzi* / *Zresetuj pasek narzędzi*. W menu *Widok* włączysz/wyłączysz
+  pasek menu (**F9**), pasek narzędzi (**F8**), pasek kart i pasek podpisów; ustawienia są zapamiętywane.
+
+## EXE
+
+1. Zainstaluj Node.js (https://nodejs.org).
+2. Uruchom **`buduj-exe.bat`** – powstanie `release\PdfCraft.exe` (przenośny, bez instalacji).
+3. Do szybkiego testu: `uruchom.bat` (przeglądarka) lub `debuguj-exe.bat` (Electron z DevTools).
+
+## Zmiany w tej wersji (7+)
+
+* **Lewy pasek narzędzi** (jak w Acrobacie): strzałka (zaznaczanie), **rączka** (przeciąganie strony), **lupa**, komentarze (z rozwijanym menu narzędzi), rysowanie, edycja PDF, podpis, zapisz / zapisz jako, drukuj oraz przycisk **…** (_Dostosuj pasek narzędzi_ / _Zresetuj pasek narzędzi_ / ukryj). Włączasz go w _Widok → Lewy pasek narzędzi_, klawiszem **F7** albo ikoną klucza nad dokumentem.
+* **Poprawka ucinania PDF**: przy dużym powiększeniu lewa część strony była niedostępna (nie dało się jej przewinąć). Teraz cała strona jest osiągalna w poziomie i w pionie.
+* **Podpisy jak w Adobe**: na polu podpisu rysowany jest nagłówek („Podpis jest prawidłowy / nieprawidłowy / Poprawność podpisu jest nieznana”), gruby zielony ptaszek z cieniem, czerwone X albo żółty „?” oraz mała plakietka w rogu. Po _Dodaj do zaufanych_ „?” zmienia się na zielony ptaszek; zmieniony dokument zostaje czerwony.
+* **Drukowanie**: _Obszar drukarki_ (np. 4,2 mm) i lista _Gotowe ustawienia…_ są w jednej linii. W wersji EXE po wybraniu drukarki program **sam odczytuje** jej obszar druku, największy papier, dupleks i kolor (opcja _Dopasuj ustawienia automatycznie do drukarki_).
+* **Czcionki** są wbudowane w aplikację (wcześniej ładowane z nieistniejącego `/fonts`, co psuło przykładowe pliki, nagłówki/stopki i edycję tekstu w EXE).
+
+## Zmiany w tej wersji (8+)
+
+* **Wydruk strona po stronie – kopie**: dla kopii 2, 3, 4… można wybrać **Własne ustawienia** albo **Jak kopia N** (dowolna niższa kopia, nie tylko 1). Numer kopii zmieniasz listą albo strzałkami ▲▼; strzałki ▲▼ przy „Kopia:” przełączają też aktywną kopię nad siatką stron. Dotyczy to zarówno ustawień domyślnych całego dokumentu (kolor, dwustronność), jak i ustawień wybranych stron.
+* **Podpisy cyfrowe**: oryginalny wygląd pola podpisu („Signature Not Verified”, „?”) nie prześwituje już pod stemplem – widok używa kopii bez oryginalnego wyglądu, a bajty podpisanego pliku się nie zmieniają. Tekst stempla („Dokument podpisany przez … Data …”) i ikona zmieniają się razem ze statusem (✓ / ? / ✗). Przycisk **Wygląd stempla** na pasku podpisów: ramka *z ramką / bez ramki* oraz ikona *Jak Adobe / Pierścień* (osobne wybory), przełączniki nagłówka, danych i plakietki.
+* **Nagłówek i stopka → Numeracja strona po stronie…**: okno podobne do wydruku strona po stronie – zaznacz strony i ustaw im własny numer, styl (1, i, I, a, A), format, położenie, rozmiar i kolor numeru albo ukryj numer.
+* **Wszystkie narzędzia**: działają teraz *Eksportuj plik PDF* (PDF / PNG / JPEG / TXT), *Utwórz plik PDF* (pusty, z obrazów, z tekstu), *Kompresuj plik PDF*, *Wypełnij i podpisz* (formularze, tekst, data, podpis wpisany / odręczny), *Dodaj stempel* i *Skanuj i wykonaj OCR* (tesseract.js – dane języka pobierane z internetu przy pierwszym użyciu). Te same funkcje są w menu *Plik*.
+* **Komentarze jak w Adobe**: sortowanie, filtry (typ / autor / status), rozwijanie wszystkich, usuwanie rozwiązanych, eksport listy.
+* Opis budowy programu: **`agents.md`**.
+
+## Nowości (9.1)
+
+* Nagłówek i stopka – domyślny widok „Góra i dół”; numeracja strona po stronie ma marginesy, czcionkę, pogrubienie, podkreślenie i przezroczystość.
+* Stempel podpisu cyfrowego nie zmienia układu przy powiększaniu; większy ptaszek jak w Adobe.
+* Duże rysunki i mapy (DWG → PDF): rysowanie widocznego fragmentu w pełnej ostrości, zoom do 3200 %.
+* Komentarze w stylu Adobe (dymek o stałym rozmiarze, panel z polem „Dodaj komentarz”, grupy stron, odpowiedzi).
+* Narzędzia **Lupa** (okno z powiększeniem, kółko myszy zmienia skalę) i **Zdjęcie** (kopiowanie obszaru do schowka) na lewym pasku.
