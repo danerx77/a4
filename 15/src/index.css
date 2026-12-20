@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  background: #ececec;
+}
+
+button {
+  font-family: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-thumb {
+  background: #c2c2c2;
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a3a3a3;
+  background-clip: content-box;
+  border: 3px solid transparent;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* viewer scroll area: always visible track so the scrollbar is easy to find */
+.pc-scroll {
+  scrollbar-gutter: stable;
+}
+.pc-scroll::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+.pc-scroll::-webkit-scrollbar-track {
+  background: #e6e6e6;
+  border-left: 1px solid #d0d0d0;
+}
+.pc-scroll::-webkit-scrollbar-thumb {
+  background: #b4b4b4;
+  border: 3px solid #e6e6e6;
+  border-radius: 8px;
+}
+.pc-scroll::-webkit-scrollbar-thumb:hover {
+  background: #8f8f8f;
+}
+.pc-scroll::-webkit-scrollbar-corner {
+  background: #e6e6e6;
+}
+
+/* left tool bar: hand and magnifier tools */
+.pc-hand,
+.pc-hand * {
+  cursor: grab !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+.pc-hand.pc-grabbing,
+.pc-hand.pc-grabbing * {
+  cursor: grabbing !important;
+}
+.pc-zoom,
+.pc-zoom * {
+  cursor: zoom-in !important;
+  user-select: none !important;
+}
+
+/* dynamiczne powiększanie: kursor jak w Adobe – lupa z „+” i „−” (przeciągnij w dół = przybliż, w górę = oddal) */
+.pc-dynzoom,
+.pc-dynzoom * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cline x1='19.5' y1='19.5' x2='28' y2='28' stroke='white' stroke-width='6.5' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='9.5' fill='white' stroke='white' stroke-width='4'/%3E%3Cline x1='19.5' y1='19.5' x2='28' y2='28' stroke='black' stroke-width='3.2' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='9.5' fill='white' stroke='black' stroke-width='2'/%3E%3Cpath d='M12 4.8v5.4M9.3 7.5h5.4' stroke='black' stroke-width='1.9' stroke-linecap='round' fill='none'/%3E%3Cpath d='M9 15.8h6' stroke='black' stroke-width='1.9' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") 12 12, zoom-in !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
