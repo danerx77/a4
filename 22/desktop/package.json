@@ -1,0 +1,44 @@
+{
+  "name": "pdfforge-desktop",
+  "version": "21.0.0",
+  "private": true,
+  "description": "PdfForge - edytor, organizer i drukarka PDF",
+  "author": "PdfForge",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "debug": "electron . --debug",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12",
+    "rcedit": "^4.0.1"
+  },
+  "build": {
+    "appId": "pl.pdfforge.app",
+    "productName": "PdfForge",
+    "directories": {
+      "output": "../release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "app/**/*",
+      "build/icon.png",
+      "build/icon.ico"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "PdfForge.exe"
+    },
+    "afterPack": "afterPack.cjs"
+  }
+}
