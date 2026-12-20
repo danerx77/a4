@@ -1,0 +1,184 @@
+# PdfForge
+
+Edytor, organizer i drukarka plików PDF (React + Vite + Tailwind). Wszystko działa lokalnie.
+
+## Uruchamianie (Windows)
+
+| Plik            | Co robi                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| uruchom.bat     | instaluje zależności (1. raz) i uruchamia aplikację w przeglądarce (http://localhost:5173)                       |
+| buduj-exe.bat   | **menu wyboru metody budowania** (patrz „Wersja 17”) – tworzy przenośny plik `release\PdfForge.exe` (Electron) z własną ikoną |
+| debuguj-exe.bat | uruchamia aplikację desktopową z DevTools i logami w konsoli (bez budowania EXE) albo gotowy EXE w trybie debug  |
+
+Wymagany jest Node.js (https://nodejs.org).
+
+### Wersja EXE – otwieranie plików PDF
+
+* Aplikacja używa wersji „legacy” biblioteki pdf.js, która działa także w starszym Chromium wbudowanym w Electron
+  (poprzednia wersja otwierała PDF-y w przeglądarce, ale nie w zbudowanym EXE).
+* Plik PDF możesz otworzyć też z Eksploratora: przeciągnij go na `PdfForge.exe` albo wybierz
+  *Otwórz za pomocą → PdfForge.exe*. Jeśli program już działa, plik otworzy się w nowej karcie.
+* Ikona: `desktop/build/icon.ico` (okno i plik EXE), `desktop/build/icon.png`.
+* W razie problemów uruchom `debuguj-exe.bat` (F12 = DevTools) – błędy są wypisywane w konsoli.
+
+## Funkcje
+
+* Paski: Plik / Edycja / Widok / Podpisz / Okno / Pomoc oraz panel **Wszystkie narzędzia**.
+* **Drukuj** (Ctrl+P): zakres stron, kolor / skala szarości / czarno-biały z progiem, druk dwustronny (także od wybranej strony),
+  automatyczny dobór papieru, skala, wiele stron na arkuszu, *Drukuj jako obraz*, podgląd na żywo.
+* **Wydruk strona po stronie…**: osobne ustawienia dla każdej strony. Dla stron z kilkoma kopiami można wybrać
+  *Osobno dla każdej kopii* – kopia 1, 2, 3… mają wtedy własny kolor, papier, dwustronność, orientację i skalę
+  (np. kopia 1 w kolorze na A3, kopia 2 czarno-biała na A4). Ustawienia zapisują się jako nazwane profile.
+* **Edytuj PDF**: czcionka, rozmiar, kolor, listy punktowane i numerowane, wyrównanie,
+  pogrubienie / kursywa / podkreślenie, indeks górny i dolny, interlinia, odstęp znaków, skala pozioma;
+  modyfikowanie strony (obrót, wstawienie pustej, usunięcie, wyodrębnienie), dodawanie **tekstu**, **obrazów**,
+  **łączy**, **znaku wodnego** oraz **nagłówka i stopki** (Dodaj / Zaktualizuj / Usuń).
+* **Połącz pliki**: osobny ekran z krokami *Wybierz pliki → Zmień kolejność stron → Połącz*, widok kafelków / listy /
+  wszystkich stron, przeciąganie plików i stron, przeciąganie plików z Eksploratora.
+
+## Nowości
+
+* **Wydruk strona po stronie** – na górze, za *Dwustr. od str.*, są przełączniki **Kopia 1 · 2 · 3…**. Wybrana kopia zmienia widok siatki (kolor / papier / dwustronność dla tej kopii) i ustawienia domyślne. Dla kopii 2, 3… wybierasz **Jak kopia 1** albo **Własne ustawienia** (tak samo w panelu strony: *Źródło ustawień kopii*). Przycisk *Egz. stron* ustawia liczbę kopii wszystkich stron naraz.
+* **Skala podglądu** w oknie strona po stronie: suwak 30–320 %, presety *Przegląd / Normalnie / Szczegóły*, wybór liczby kolumn i Ctrl + kółko myszy.
+* **Nagłówek i stopka** – podgląd całej strony (z przełącznikiem *Góra i dół*), skala podglądu, **Importuj… / Eksportuj… / Eksportuj wszystkie** zapisanych ustawień (plik `.hfsettings.json`).
+* **Drukuj** – wybór **drukarki** (w wersji EXE lista drukarek systemowych i druk bez okna systemowego; w przeglądarce wybór w oknie systemu).
+* **Podpisy cyfrowe** (menu *Podpisz*): podpisywanie certyfikatem `.p12 / .pfx` (podpis widoczny lub niewidoczny, PKCS#7 `adbe.pkcs7.detached`), weryfikacja podpisów (integralność, zmiany po podpisaniu, łańcuch certyfikatów), tworzenie własnych certyfikatów, **lista zaufanych certyfikatów** (Dodaj do zaufanych / Pokaż certyfikat / Eksportuj certyfikat, import `.cer/.crt/.pem`).
+
+## Połączone projekty 5 + 6 (ta wersja)
+
+Ta wersja łączy Vite/Electron z `a4/5` (pliki `.bat`, `PdfForge.exe`) z nowościami z `a4/6` (komentarze, panel boczny,
+pasek podpisów, otwieranie z adresu URL). Next.js nie jest już potrzebny – adres URL jest pobierany przez Electron (IPC `pdfforge:fetch-url`,
+bez CORS i z ochroną SSRF). W przeglądarce działa to tylko dla serwerów z CORS.
+
+* **Podpis elektroniczny – zielony ptaszek**: `Plik → Utwórz → Przykład: Umowa podpisana cyfrowo` (`src/lib/samples.ts`) tworzy PDF z prawdziwym
+  podpisem PKCS#7. Status zaczyna jako żółty **?** (podpisujący nieznany) → po **Dodaj do zaufanych** zmienia się na zielony **✓**.
+  *Umowa zmieniona po podpisaniu* zawsze zostaje czerwona **✗** (zaufanie nie naprawia uszkodzonego podpisu).
+* **Drukowanie względem obszaru drukarki**: *Dopasuj*, *Zmniejsz zbyt duże strony*, *Rzeczywisty rozmiar* i *Własna skala* działają względem obszaru, który drukarka
+  faktycznie drukuje (**Obszar drukarki**, domyślnie 4,2 mm). Podgląd pokazuje `Skaluj: xx%`, rozmiar arkusza oraz zakreskowane marginesy drukarki
+  (można je wyłączyć). Przy „Rzeczywisty rozmiar” program ostrzega, że zawartość przy brzegu zostanie obcięta.
+  Jakość: 150 – **1200 dpi** (domyślnie 300), renderowanie z wygładzaniem, JPEG 98 % / PNG dla czarno-białych; w EXE rozdzielczość trafia też do sterownika.
+* **Paski i narzędzia**: przycisk **…** na końcu paska narzędzi → *Dostosuj pasek narzędzi* / *Zresetuj pasek narzędzi*. W menu *Widok* włączysz/wyłączysz
+  pasek menu (**F9**), pasek narzędzi (**F8**), pasek kart i pasek podpisów; ustawienia są zapamiętywane.
+
+## EXE
+
+1. Zainstaluj Node.js (https://nodejs.org).
+2. Uruchom **`buduj-exe.bat`** – powstanie `release\PdfForge.exe` (przenośny, bez instalacji).
+3. Do szybkiego testu: `uruchom.bat` (przeglądarka) lub `debuguj-exe.bat` (Electron z DevTools).
+
+## Zmiany w tej wersji (7+)
+
+* **Lewy pasek narzędzi**: strzałka (zaznaczanie), **rączka** (przeciąganie strony), **lupa**, komentarze (z rozwijanym menu narzędzi), rysowanie, edycja PDF, podpis, zapisz / zapisz jako, drukuj oraz przycisk **…** (_Dostosuj pasek narzędzi_ / _Zresetuj pasek narzędzi_ / ukryj). Włączasz go w _Widok → Lewy pasek narzędzi_, klawiszem **F7** albo ikoną klucza nad dokumentem.
+* **Poprawka ucinania PDF**: przy dużym powiększeniu lewa część strony była niedostępna (nie dało się jej przewinąć). Teraz cała strona jest osiągalna w poziomie i w pionie.
+* **Podpisy**: na polu podpisu rysowany jest nagłówek („Podpis jest prawidłowy / nieprawidłowy / Poprawność podpisu jest nieznana”), gruby zielony ptaszek z cieniem, czerwone X albo żółty „?” oraz mała plakietka w rogu. Po _Dodaj do zaufanych_ „?” zmienia się na zielony ptaszek; zmieniony dokument zostaje czerwony.
+* **Drukowanie**: _Obszar drukarki_ (np. 4,2 mm) i lista _Gotowe ustawienia…_ są w jednej linii. W wersji EXE po wybraniu drukarki program **sam odczytuje** jej obszar druku, największy papier, dupleks i kolor (opcja _Dopasuj ustawienia automatycznie do drukarki_).
+* **Czcionki** są wbudowane w aplikację (wcześniej ładowane z nieistniejącego `/fonts`, co psuło przykładowe pliki, nagłówki/stopki i edycję tekstu w EXE).
+
+## Zmiany w tej wersji (8+)
+
+* **Wydruk strona po stronie – kopie**: dla kopii 2, 3, 4… można wybrać **Własne ustawienia** albo **Jak kopia N** (dowolna niższa kopia, nie tylko 1). Numer kopii zmieniasz listą albo strzałkami ▲▼; strzałki ▲▼ przy „Kopia:” przełączają też aktywną kopię nad siatką stron. Dotyczy to zarówno ustawień domyślnych całego dokumentu (kolor, dwustronność), jak i ustawień wybranych stron.
+* **Podpisy cyfrowe**: oryginalny wygląd pola podpisu („Signature Not Verified”, „?”) nie prześwituje już pod stemplem – widok używa kopii bez oryginalnego wyglądu, a bajty podpisanego pliku się nie zmieniają. Tekst stempla („Dokument podpisany przez … Data …”) i ikona zmieniają się razem ze statusem (✓ / ? / ✗). Przycisk **Wygląd stempla** na pasku podpisów: ramka *z ramką / bez ramki* oraz ikona *Standardowa / Pierścień* (osobne wybory), przełączniki nagłówka, danych i plakietki.
+* **Nagłówek i stopka → Numeracja strona po stronie…**: okno podobne do wydruku strona po stronie – zaznacz strony i ustaw im własny numer, styl (1, i, I, a, A), format, położenie, rozmiar i kolor numeru albo ukryj numer.
+* **Wszystkie narzędzia**: działają teraz *Eksportuj plik PDF* (PDF / PNG / JPEG / TXT), *Utwórz plik PDF* (pusty, z obrazów, z tekstu), *Kompresuj plik PDF*, *Wypełnij i podpisz* (formularze, tekst, data, podpis wpisany / odręczny), *Dodaj stempel* i *Skanuj i wykonaj OCR* (tesseract.js – dane języka pobierane z internetu przy pierwszym użyciu). Te same funkcje są w menu *Plik*.
+* **Komentarze**: sortowanie, filtry (typ / autor / status), rozwijanie wszystkich, usuwanie rozwiązanych, eksport listy.
+* Opis budowy programu: **`agents.md`**.
+
+## Nowości (9.1)
+
+* Nagłówek i stopka – domyślny widok „Góra i dół”; numeracja strona po stronie ma marginesy, czcionkę, pogrubienie, podkreślenie i przezroczystość.
+* Stempel podpisu cyfrowego nie zmienia układu przy powiększaniu; większy ptaszek.
+* Duże rysunki i mapy (DWG → PDF): rysowanie widocznego fragmentu w pełnej ostrości, zoom do 3200 %.
+* Komentarze (dymek o stałym rozmiarze, panel z polem „Dodaj komentarz”, grupy stron, odpowiedzi).
+* Narzędzia **Lupa** (okno z powiększeniem, kółko myszy zmienia skalę) i **Zdjęcie** (kopiowanie obszaru do schowka) na lewym pasku.
+
+## Wersja 10.1
+
+* Projekt jest w jednym folderze (jak w wersji 9) – `uruchom.bat`, `buduj-exe.bat` i `debuguj-exe.bat` działają bez błędu o `@tailwindcss/postcss`.
+* „Wydruk strona po stronie”: gdy kopia 2 (3…) ma własne ustawienia na górnym pasku, panel strony od razu pokazuje tryb „Osobno” i wartości tej kopii.
+
+## Wersja 11
+
+* **Stempel podpisu**: mniejszy i chudszy ptaszek (zielony z czarnym obrysem i twardym cieniem), czerwone X, żółty „?”; tekst leży **przed** ikoną;
+  nagłówek („Podpis jest prawidłowy”) pokazuje się zawsze; „?” nie jest już ucięty; styl **Pierścień** wg wzorca; plakietka w prawym górnym rogu.
+* **Dostosowywane paski**: górny pasek (Komentarz, Edytuj PDF, Nagłówek i stopka, Drukuj, niebieski Zapisz) i lewy pasek boczny można edytować – prawy przycisk myszy
+  → *Pokaż narzędzia …* (ptaszki), *Konfiguruj / Dostosuj pasek narzędzi* (katalog narzędzi: dodaj, separator, góra/dół, usuń), niebieski przycisk **…**,
+  *Wyzeruj paski narzędziowe* (Alt+F8). Lewy pasek ma podmenu narzędzi (trójkąt w rogu przycisku).
+* **Dynamiczne powiększanie**: narzędzie na lewym pasku (przeciągnij w dół = przybliż, w górę = oddal) oraz suwak powiększenia na pasku widoku.
+* **Menu kontekstowe dokumentu** (prawy przycisk) i prawego panelu bocznego, rozszerzone menu *Plik* i *Widok*.
+* Pełna lista funkcji, które są i których brakuje: `agents.md`, sekcja 9.5.
+
+
+## Nowości w wersji 12
+
+* **Stempel podpisu** – rozmiar czcionki dopasowuje się automatycznie do pola (nagłówek bezszeryfowy + treść szeryfowa), ikony (ptaszek / X / „?”)
+  i **Pierścień** (wygląd jak na zrzutach „program 2”: gruba obręcz, plakietka w rogu, tło i ramka w kolorze statusu). Suwak „Rozmiar tekstu” w oknie *Wygląd stempla*.
+* **Stempel tylko tam, gdzie trzeba** – zastępowany jest wyłącznie standardowy wygląd pola (z „?”). Podpisy z własną grafiką (Podpis zaufany, Szafir, pieczęcie,
+  logo, odręczny podpis) pokazują się bez zmian. Podpisy niewidoczne i znaczniki czasu nie dostają stempla.
+* **Rodzaje podpisów**: PAdES, PKCS#7, starsze typy, znacznik czasu RFC 3161, podpis certyfikujący – nazwa rodzaju widoczna w panelu podpisów.
+  Nowe przykłady: Podpis zaufany, Pieczęć Szafir, Podpis kwalifikowany (PAdES), Podpis niewidoczny.
+* **Dynamiczne powiększanie** – ikona (lupa ze strzałkami ↑↓), kółko myszy przybliża / oddala.
+* **Paski narzędzi**: przeciąganie w celu zmiany kolejności, wyłączanie napisów (dla jednego narzędzia lub całego paska), rozmiar ikon i przycisków.
+* **Zdjęcie (migawka)**: zapis PNG i JPG oraz **Nowy stempel** ze zdjęcia (okno *Dodaj stempel*).
+* **Wydruk strona po stronie**: zaznaczanie wielu stron ramką (przeciągnięciem).
+* Opis budowy i propozycje (m.in. sterowanie jedną ręką): `agents.md`, sekcja 10.
+
+## Wersja 13
+
+* **Struktura jak w wersji 12** – cały projekt leży w jednym folderze głównym (`package.json`, `src/`, `desktop/`, `uruchom.bat`, `buduj-exe.bat`, `debuguj-exe.bat`). Zniknął podfolder `pdfforge/` i szkielet Next.js, przez które nie dało się zbudować programu. Wróciły też ikony `desktop/build/icon.ico` i `icon.png`.
+* **Kursor dynamicznego powiększania** to teraz **lupa z „+” i „−”**, a nie dwie strzałki; ta sama lupa jest ikoną narzędzia.
+* **Znajdź tekst** (Ctrl+F, menu _Edycja_): wyszukiwanie we wszystkich stronach, podświetlenie trafień, Enter / Shift+Enter = następne / poprzednie.
+* **Numeracja strona po stronie**: zaznaczanie stron ramką (przeciągnięcie myszą po miniaturach).
+* `agents.md` zaczyna się teraz zasadą: **nie zmieniać struktury folderów** (ma być jak w `a4/12`).
+
+## Wersja 16
+
+* **Ikona EXE naprawiona:** w wersji 15 zniknął folder `desktop/build/` i EXE dostawał domyślną ikonę Electrona. Wróciła właściwa ikona (czerwona kartka z literą P i ołówkiem – ta z wersji 12 i 14).
+  Wzorzec leży w `desktop/icon-master/`, a `scripts/check-icon.mjs` przy każdym budowaniu sprawdza, że używana jest tylko ta ikona (a inna jest podmieniana). Ta sama ikona jest w pasku tytułowym programu.
+* **Struktura jak w wersji 12/14:** usunięto szkielet Next.js, który wrócił w wersji 15 (`next.config.ts`, `src/app`, `src/db`, `postcss.config.mjs`, `drizzle.config.json`…) – `package.json` znów jest projektem Vite.
+* **Drukowanie – Właściwości i Zaawansowane**: przyciski obok listy drukarek. *Właściwości*: Ustawienia · Układ · Jakość · Znak wodny · O… (osobno dla każdej drukarki, zapamiętywane);
+  w EXE przycisk **Okno sterownika Windows…** otwiera prawdziwe okno sterownika (taca, medium, zszywanie…). *Zaawansowane*: wyjście (kolor, dpi, negatyw, lustro), znaczniki, kolory (jasność, kontrast).
+* **Własna drukarka „PdfForge PDF”** – pierwsza na liście drukarek, działa też w przeglądarce. Wydruk z wszystkimi ustawieniami zapisuje się jako nowy plik PDF; ustawienia domyślne
+  (Standardowy, Jakość drukarska, Najmniejszy rozmiar…), folder wyjściowy, rozmiar strony, informacje o dokumencie, „wyświetlaj wyniki”.
+* **Budowanie z plików w systemie:** `node_modules` instalują się raz do `%LOCALAPPDATA%\PdfForge\toolchain`, a projekt dostaje tylko dowiązania; Electron i narzędzia budowania są w pamięci podręcznej systemu.
+  Instalacja wraca dopiero po zmianie `package.json`. Tryb awaryjny: `node scripts/toolchain.mjs --local` (zwykłe `node_modules` w projekcie).
+* **Listy:** `lista.md` (pełna lista funkcji programów A Reader / A Pro z oceną PdfForge), `porownanie.md` (PdfForge · A · `storytold/pdfcraft`). `agents.md` zaczyna się instrukcją dla agenta AI
+  („dokończ projekt, użyj całego projektu, ulepszaj – nie buduj od nowa”) i ma przegląd budowy oraz listę „Do zrobienia” (sekcja 12).
+
+## Wersja 17
+
+* **Nazwa programu: PdfForge** (ikony bez zmian). Strona główna ma nowy opis bez odniesień do innych programów.
+* **`buduj-exe.bat` z wyborem metody** (można też podać numer: `buduj-exe.bat 2`):
+  1. **Szybka** (a4/16) – zależności raz w `%LOCALAPPDATA%\PdfForge\toolchain`, w projekcie tylko dowiązania,
+  2. **Klasyczna** (a4/14) – `npm install` w projekcie i w `desktop\`, `npm run build`, electron-builder,
+  3. **Klasyczna z naprawą** (a4/15) – jak 2, a przy błędzie czyści `node_modules` i próbuje jeszcze raz,
+  4. **Lokalna** (awaryjna) – zwykłe `node_modules` w projekcie,
+  5. **Folder** – `release\win-unpacked\PdfForge.exe` (bez pakowania do jednego pliku),
+  6. **Tylko aplikacja** – `dist\index.html`,
+  7. **Automat** – próbuje kolejno 1, 4, 2, 3.
+* **Okna `.bat` nie zamykają się same** (`przygotuj-srodowisko.bat`, `buduj-exe.bat`, `uruchom.bat`, `debuguj-exe.bat`) – po każdym kroku widać wynik, a przygotowanie środowiska kończy się podsumowaniem „wszystko działa / wystąpiły błędy”.
+* **Naprawiony błąd `ENOTDIR … toolchain\app`:** jeśli w systemie leży plik zamiast folderu, skrypt zmienia mu nazwę na `*.bak-…`; gdy składowisko w systemie zawiedzie, automatycznie instalują się zwykłe `node_modules` w projekcie.
+* **Drukarka „PdfForge PDF”:** własny rozmiar papieru (*Dodaj… / Usuń*) oraz przycisk **Zainstaluj drukarkę** (EXE, Windows) – drukarka widoczna w innych programach (na sterowniku „Microsoft Print to PDF”).
+* **Nowe narzędzia** (menu *Plik* i *Wszystkie narzędzia*): **Podziel dokument** (co N stron / każda strona / zakresy → ZIP lub karty), **Kadruj strony**, **Tło strony**, **Usuń ukryte informacje**.
+* **Numeracja Batesa:** w nagłówku i stopce wpisz `<<bates>>` (6 cyfr) lub `<<bates:8>>`, np. `AKTA-<<bates>>`; są też gotowe wzory.
+
+## Wersja 18
+
+* **Okno Drukuj** można przesuwać (nagłówek), powiększać i zmniejszać (krawędzie i rogi), maksymalizować (dwuklik nagłówka lub przycisk) i przywracać do rozmiaru domyślnego; rozmiar i położenie są zapamiętywane. Przycisk **Układ** daje gotowe układy (obecny, klasyczny, kompaktowy, podgląd po lewej, podgląd na dole) i **układ własny** (położenie podglądu, szerokość ustawień, rozmiar interfejsu, tło podglądu); granicę ustawień i podglądu przeciągniesz myszą. W wąskim oknie podgląd przechodzi pod ustawienia.
+* **Drukarka:** przyciski _Właściwości_ i _Zaawansowane_ są pod listą drukarek – nazwa drukarki jest w całości widoczna.
+* **Strony do wydruku:** przy „Strony:” jest zawsze krótkie pole z zakresem – szare (z numeracją), gdy opcja nie jest wybrana, podświetlone i aktywne po wybraniu (albo po kliknięciu w pole).
+* **Właściwości drukarki – zakładka „Systemowe”** (EXE): odczyt z systemu papierów, tac, rodzajów medium, dupleksu, koloru, jakości i rozdzielczości właśnie tej drukarki (Windows: `PrintCapabilities` + ustawienia użytkownika; Linux / macOS: `lpoptions`). Wartości można przenieść do ustawień wydruku; przełącznik „Źródło list: Z drukarki / Standardowe” zachowuje dotychczasowe, ogólne listy.
+* **Podpisy cyfrowe w wydruku i w „PdfForge PDF”:** stempel podpisu (status, ptaszek, dane podpisującego) jest wstawiany do wydruku i do pliku PDF z drukarki wirtualnej – wcześniej drukował się tylko oryginalny napis „Digitally signed by…”. Podpisy z własnym wyglądem (logo, pieczęć, odręczny) zostają bez zmian. Sam podpis kryptograficzny nie może przejść do wydruku ani do przetworzonego pliku.
+* **Szyfrowanie PDF:** otwieranie plików z hasłem (własne okno hasła) oraz zapis z ochroną: **RC4 40-bit, RC4 128-bit, AES-128, AES-256**, hasło do otwierania i hasło właściciela, uprawnienia (drukowanie, zmiany, kopiowanie, dostępność). Plik → _Zabezpiecz hasłem…_, _Zapisz jako…_ oraz drukarka _PdfForge PDF_ (okno Drukuj). Działa lokalnie (qpdf skompilowany do WebAssembly, wbudowany w jedyny plik `dist/index.html`).
+
+## Wersja 19
+
+* **Menu Plik jest zwarte** (jak w czytnikach PDF): ok. 16 pozycji, a rzadziej używane polecenia są w podmenu (*Utwórz*, *Zapisz jako inny*, *Narzędzia pliku*, *Otwórz ostatnie*). Lista nie wychodzi już poza ekran.
+* **Ostatnio otwierane:** trwała lista (miniatura pierwszej strony, liczba stron, rozmiar, data) na ekranie głównym i w menu *Plik → Otwórz ostatnie*; można przypinać i usuwać pozycje albo wyczyścić listę. W EXE plik otwiera się po zapisanej ścieżce; przeglądarka nie zachowuje dostępu do plików między sesjami, więc poprosi o ponowne wskazanie pliku.
+* **Panel zakładek:** ikona zakładki na prawym pasku (lub *Widok → Panel zakładek*). Pokazuje zakładki zapisane w pliku (drzewo) oraz **własne zakładki** (dodaj do bieżącej strony, zmień nazwę, usuń). Zakładki z pliku i własne są zapisywane do wynikowego PDF.
+* **Portfolio PDF:** *Plik → Portfolio PDF…* – tworzenie portfolio z dowolnych plików (PDF, obrazy, Office…) ze stroną tytułową i wpisem portfolio oraz przeglądanie / zapisywanie załączników otwartego pliku.
+* **Okno Drukuj:**
+  * każda sekcja (drukarka, kopie, kolor, strony arkusza, papier, strony do wydruku, rozmiar i układ, orientacja, zaawansowane, po wydrukowaniu) **zwija się do jednego wiersza** z podsumowaniem wyboru, można ją **ukryć** albo **przesunąć** (▲ ▼ na nagłówku, a całością zarządza *Układ → Sekcje okna*). Ukryte sekcje wracają z paska na dole ustawień;
+  * nowy układ **Minimalistyczny** (drukarka, kopie, kolor, strony, rozmiar, orientacja – reszta ukryta);
+  * sekcja **Po wydrukowaniu**: „Otwórz wynik w programie po zapisaniu PDF” – **domyślnie wyłączone**, plus wybór miejsca zapisu;
+  * menu *Układ* zamyka się po wyborze i klawiszem Esc.
+* **Struktura:** w jednym folderze leży aplikacja Vite/Electron (`.bat`, `desktop/`) oraz mała powłoka Next.js potrzebna tylko do podglądu w chmurze (patrz `agents.md` 17.1). `buduj-exe.bat` używa `npm run build:app`; zwykłe `npm run build` buduje też powłokę.
