@@ -1,0 +1,131 @@
+/* Układ okna Drukuj: gotowe układy (obecny, klasyczny, minimalistyczny, kompaktowy, podgląd po lewej / na dole) i układ własny
+ * (położenie i rozmiar podglądu, skala interfejsu, tło podglądu) oraz SEKCJE okna: kolejność, ukrywanie i zwijanie
+ * (jak „Rozmiar i obsługa stron” w czytnikach PDF). Zapamiętywane w localStorage. */
+
+export type LayoutPreset = "current" | "classic" | "minimal" | "compact" | "left" | "stack" | "custom";
+export type PreviewSide = "right" | "left" | "bottom" | "top";
+export type PreviewBg = "gray" | "white" | "dark";
+
+/** Sekcje panelu ustawień okna Drukuj (każdą można przesunąć, ukryć albo zwinąć do jednego wiersza). */
+export type SectionId = "profile" | "printer" | "copies" | "color" | "sides" | "paper" | "pages" | "perpage" | "size" | "orient" | "advanced" | "after";
+
+export const SECTION_IDS: SectionId[] = ["profile", "printer", "copies", "color", "sides", "paper", "pages", "perpage", "size", "orient", "advanced", "after"];
+
+export const SECTION_TITLE: Record<SectionId, string> = {
+  profile: "Zapisane ustawienia (profile)",
+  printer: "Drukarka",
+  copies: "Kopie",
+  color: "Kolor",
+  sides: "Strony arkusza (dupleks)",
+  paper: "Papier",
+  pages: "Strony do wydruku",
+  perpage: "Wydruk strona po stronie",
+  size: "Rozmiar i obsługa stron (Dopasuj / Wiele)",
+  orient: "Orientacja papieru i marginesy",
+  advanced: "Zaawansowane (drukuj jako obraz)",
+  after: "Po wydrukowaniu / zapisie PDF",
+};
+
+export interface SectionPrefs {
+  /** kolejność sekcji od góry */
+  order: SectionId[];
+  /** sekcje całkowicie ukryte (wracają z menu „Układ → Sekcje” albo z paska na dole ustawień) */
+  hidden: SectionId[];
+  /** sekcje zwinięte do jednego wiersza z podsumowaniem */
+  collapsed: SectionId[];
+}
+
+export interface PrintLayout {
+  preset: LayoutPreset;
+  side: PreviewSide;
+  /** szerokość panelu ustawień (px) przy podglądzie obok */
+  panelW: number;
+  /** wysokość podglądu (px) przy podglądzie nad / pod ustawieniami */
+  previewH: number;
+  /** skala interfejsu panelu ustawień (0,8 – 1,3) */
+  zoom: number;
+  previewBg: PreviewBg;
+  showPreview: boolean;
+  /** gęsty wygląd sekcji (minimalistyczny) */
+  dense: boolean;
+  sections: SectionPrefs;
+}
+
+type Def = Omit<PrintLayout, "preset">;
+
+export const defaultSections = (): SectionPrefs => ({ order: SECTION_IDS.slice(), hidden: [], collapsed: [] });
+
+/** Układ minimalistyczny: tylko to, co jest potrzebne do szybkiego wydruku (drukarka, kopie, kolor, strony, rozmiar, orientacja). */
+const minimalSections = (): SectionPrefs => ({
+  order: ["printer", "copies", "color", "pages", "size", "orient", "after", "sides", "paper", "perpage", "advanced", "profile"],
+  hidden: ["profile", "perpage", "advanced", "sides", "paper"],
+  collapsed: [],
+});
+
+export const PRESET_DEFS: Record<Exclude<LayoutPreset, "custom">, () => Def> = {
+  current: () => ({ side: "right", panelW: 560, previewH: 320, zoom: 1, previewBg: "gray", showPreview: true, dense: false, sections: defaultSections() }),
+  classic: () => ({ side: "right", panelW: 480, previewH: 320, zoom: 0.92, previewBg: "white", showPreview: true, dense: false, sections: defaultSections() }),
+  minimal: () => ({ side: "right", panelW: 420, previewH: 300, zoom: 0.9, previewBg: "white", showPreview: true, dense: true, sections: minimalSections() }),
+  compact: () => ({ side: "right", panelW: 420, previewH: 280, zoom: 0.85, previewBg: "gray", showPreview: true, dense: true, sections: defaultSections() }),
+  left: () => ({ side: "left", panelW: 540, previewH: 320, zoom: 1, previewBg: "gray", showPreview: true, dense: false, sections: defaultSections() }),
+  stack: () => ({ side: "bottom", panelW: 560, previewH: 320, zoom: 1, previewBg: "gray", showPreview: true, dense: false, sections: defaultSections() }),
+};
+
+export const PRESET_LABEL: Record<LayoutPreset, string> = {
+  current: "Obecny",
+  classic: "Klasyczny (jak w czytnikach PDF)",
+  minimal: "Minimalistyczny (tylko najważniejsze)",
+  compact: "Kompaktowy",
+  left: "Podgląd po lewej",
+  stack: "Podgląd na dole",
+  custom: "Własny",
+};
+
+export const PREVIEW_BG_CLASS: Record<PreviewBg, string> = {
+  gray: "bg-[#dcdcdc]",
+  white: "bg-white",
+  dark: "bg-[#3a3d42]",
+};
+
+const KEY = "pdfforge.printLayout.v1";
+
+export const defaultLayout: PrintLayout = { preset: "current", ...PRESET_DEFS.current() };
+
+/** Poprawia zapisane sekcje: usuwa nieznane, dopisuje brakujące (np. po aktualizacji programu). */
+export function normalizeSections(p: Partial<SectionPrefs> | undefined): SectionPrefs {
+  const known = new Set<string>(SECTION_IDS);
+  const order = (p?.order ?? []).filter((id, i, a) => known.has(id) && a.indexOf(id) === i);
+  for (const id of SECTION_IDS) if (!order.includes(id)) order.push(id);
+  return {
+    order,
+    hidden: (p?.hidden ?? []).filter((id) => known.has(id)),
+    collapsed: (p?.collapsed ?? []).filter((id) => known.has(id)),
+  };
+}
+
+export function loadLayout(): PrintLayout {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (raw && typeof raw === "object") {
+      const l = { ...defaultLayout, ...raw } as PrintLayout;
+      l.sections = normalizeSections(raw.sections);
+      if (l.preset === "minimal" && !raw.sections) l.sections = minimalSections();
+      return l;
+    }
+  } catch {
+    /* ignore */
+  }
+  return { ...defaultLayout, sections: defaultSections() };
+}
+
+export function storeLayout(l: PrintLayout) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(l));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function layoutFromPreset(p: Exclude<LayoutPreset, "custom">): PrintLayout {
+  return { preset: p, ...PRESET_DEFS[p]() };
+}
