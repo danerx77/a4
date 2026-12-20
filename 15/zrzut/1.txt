@@ -1,0 +1,80 @@
+[1/4] Instalacja zaleznosci aplikacji...
+npm warn deprecated @esbuild-kit/esm-loader@2.6.5: Merged into tsx: https://tsx.hirok.io
+npm warn deprecated @esbuild-kit/core-utils@3.3.2: Merged into tsx: https://tsx.hirok.io
+npm warn deprecated eslint@9.39.4: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 452 packages in 3m
+npm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   tesseract.js@7.0.0 (postinstall: opencollective-postinstall || true)
+npm warn install-scripts   esbuild@0.25.12 (postinstall: node install.js)
+npm warn install-scripts   esbuild@0.18.20 (postinstall: node install.js)
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+[2/4] Budowanie aplikacji (Vite)...
+vite v7.3.8 building client environment for production...
+✓ 2623 modules transformed.
+[plugin vite:singlefile]
+
+[plugin vite:singlefile] Inlining: index-c6VyalTF.js
+[plugin vite:singlefile] Inlining: style-DvIq78aO.css
+dist/index.html  6,444.52 kB │ gzip: 2,809.34 kB
+✓ built in 23.79s
+
+[3/4] Kopiowanie aplikacji do projektu desktopowego...
+
+[4/4] Budowanie PdfCraft.exe (Electron) z nowa ikona. Pierwsze budowanie pobiera Electron (~100 MB)...
+npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+npm warn deprecated rimraf@2.6.3: Rimraf versions prior to v4 are no longer supported
+npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated boolean@3.2.0: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+
+added 320 packages, and audited 321 packages in 29s
+
+47 packages are looking for funding
+  run `npm fund` for details
+
+15 vulnerabilities (12 moderate, 3 high)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   electron@39.8.10 (postinstall: node install.js)
+npm warn install-scripts   electron-winstaller@5.4.0 (install: node ./script/select-7z-arch.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+  • electron-builder  version=26.18.0 os=10.0.26200
+  • loaded configuration  file=package.json ("build" field)
+  • writing effective config  file=C:\Users\L\Downloads\complete-digital-signature-project\release\builder-effective-config.yaml
+  • executing @electron/rebuild  electronVersion=39.8.10 arch=x64 buildFromSource=false workspaceRoot=C:\Users\L\Downloads\complete-digital-signature-project\desktop projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=win32 arch=x64 electron=39.8.10 appOutDir=C:\Users\L\Downloads\complete-digital-signature-project\release\win-unpacked
+  • downloading     label=electron
+    [=================================================================================================] 100% | electron
+  • downloaded electron zip extracted successfully  output=C:\Users\L\Downloads\complete-digital-signature-project\release\win-unpacked
+  • searching for node modules  pm=npm searchDir=C:\Users\L\Downloads\complete-digital-signature-project\desktop
+  • no node modules found in collection, trying next search directory  pm=npm searchDir=C:\Users\L\Downloads\complete-digital-signature-project\desktop
+  • searching for node modules  pm=traversal searchDir=C:\Users\L\Downloads\complete-digital-signature-project\desktop
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules found in collection, trying next search directory  pm=traversal searchDir=C:\Users\L\Downloads\complete-digital-signature-project\desktop
+  • no node modules returned while searching directories  searchDirectories=[""]
+  • updating asar integrity executable resource  executablePath=C:\Users\L\Downloads\complete-digital-signature-project\release\win-unpacked\PdfCraft.exe
+  • executable resource editing and code signing skipped — signAndEditExecutable is false. To skip only code signing while keeping icon and metadata applied, use signExecutable: false instead.  exe=C:\Users\L\Downloads\complete-digital-signature-project\release\win-unpacked\PdfCraft.exe
+  • building        target=portable file=C:\Users\L\Downloads\complete-digital-signature-project\release\PdfCraft.exe archs=x64
+  • default Electron icon is used  reason=application icon is not set
+  • no code signing certificate configured, signing is skipped  path=C:\Users\L\Downloads\complete-digital-signature-project\release\PdfCraft.exe
+
+================================================================
+ GOTOWE!  Plik EXE:  C:\Users\L\Downloads\complete-digital-signature-project\release\PdfCraft.exe
+ To jest wersja przenosna - nie wymaga instalacji.
+ Pliki PDF mozesz otworzyc w programie: przeciagnij PDF na PdfCraft.exe
+ lub kliknij PDF prawym przyciskiem - Otworz za pomoca - PdfCraft.exe.
+ Jesli Windows nadal pokazuje stara ikone, odswiez ikony (zmien nazwe pliku EXE).
