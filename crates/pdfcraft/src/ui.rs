@@ -3,7 +3,7 @@
 //! `ViewerView.tsx`. Class strings are kept identical to the React sources.
 
 use pdfcore::spec::{AnnotKind, PageItem};
-use pdfcore::stamp::{rule_count, strip_pdf_ext};
+use pdfcore::stamp::strip_pdf_ext;
 
 use crate::app::{App, Mode};
 use crate::dialogs;
@@ -150,7 +150,22 @@ pub fn render_root(app: &mut App) -> String {
     if app.docs.is_empty() || app.home {
         out.push_str(&home(app));
     } else if app.mode == Mode::Organize {
-        out.push_str(&organize(app));
+        match app.second {
+            Some(second) if second < app.docs.len() && second != app.active => {
+                let main_html = organize(app);
+                let first = app.active;
+                app.active = second;
+                let second_html = organize(app).replace("data-cmd=\"", "data-cmd=\"two:");
+                app.active = first;
+                out.push_str("<div class=\"flex min-h-0 flex-1 bg-[#ececec]\">");
+                out.push_str("<section class=\"relative flex min-w-0 flex-1 flex-col\">");
+                out.push_str(&main_html);
+                out.push_str("</section><section class=\"relative flex min-w-0 flex-1 flex-col border-l-2 border-[#c4c4c4]\">");
+                out.push_str(&second_html);
+                out.push_str("</section></div>");
+            }
+            _ => out.push_str(&organize(app)),
+        }
     } else {
         out.push_str(&viewer(app));
     }
@@ -176,27 +191,23 @@ pub fn render_root(app: &mut App) -> String {
 }
 
 fn logo(app: &App) -> String {
-    let has_docs = app.docs.len();
     format!(
         "<button type=\"button\" data-cmd=\"home\" title=\"Ekran główny (pliki zostają otwarte – wrócisz do nich z karty)\" class=\"flex h-[38px] shrink-0 items-center gap-2 border-b border-[#cdcdcd] bg-[#e3e3e3] pl-3 pr-2 hover:bg-[#d9d9d9]\">\
-         <span class=\"flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-[#e03a3e] to-[#9c1518] text-[11px] font-black text-white shadow-sm\">Pf</span>\
+         <img src=\"icon.png\" alt=\"\" width=\"24\" height=\"24\" class=\"h-6 w-6 rounded-md\" draggable=\"false\">\
          <span class=\"hidden text-[13px] font-bold tracking-tight text-[#2a2a2a] sm:inline\">PdfForge</span>{}</button>",
-        if has_docs > 0 { icon_c("House", 14, "text-[#555]") } else { String::new() }
+        if app.docs.is_empty() { String::new() } else { icon_c("House", 14, "text-[#555]") }
     )
 }
 
 fn tabbar(app: &App) -> String {
-    let mut out = String::new();
-    out.push_str("<div class=\"flex shrink-0\">");
+    let mut out = String::from("<div class=\"flex shrink-0\">");
     out.push_str(&logo(app));
-    out.push_str("<div class=\"min-w-0 flex-1\"><div class=\"flex h-[38px] shrink-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden border-b border-[#cdcdcd] bg-[#e3e3e3] px-2 pt-1.5\">");
+    out.push_str("<div class=\"min-w-0 flex-1\"><div class=\"relative flex h-[38px] shrink-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden border-b border-[#cdcdcd] bg-[#e3e3e3] px-2 pt-1.5\">");
     for (idx, doc) in app.docs.iter().enumerate() {
         let is_active = idx == app.active;
         let is_second = app.second == Some(idx);
         let cls = if is_active {
             "group relative flex h-[31px] max-w-[230px] shrink-0 cursor-default items-center gap-2 rounded-t-lg border px-3 text-[12.5px] transition-colors z-10 -mb-px border-[#cdcdcd] border-b-white bg-white text-[#1e1e1e]"
-        } else if is_second {
-            "group relative flex h-[31px] max-w-[230px] shrink-0 cursor-default items-center gap-2 rounded-t-lg border px-3 text-[12.5px] transition-colors border-[#cdcdcd] bg-[#f3f3f3] text-[#333]"
         } else {
             "group relative flex h-[31px] max-w-[230px] shrink-0 cursor-default items-center gap-2 rounded-t-lg border px-3 text-[12.5px] transition-colors border-transparent text-[#555] hover:bg-white/60"
         };
@@ -207,8 +218,11 @@ fn tabbar(app: &App) -> String {
             icon_c("FileText", 15, "shrink-0 text-[#d7373f]"),
             esc(&doc.name)
         ));
-        if is_second {
-            out.push_str("<span class=\"flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[#1473e6] text-[10px] font-bold text-white\">2</span>");
+        if app.second.is_some() && (is_active || is_second) {
+            out.push_str(&format!(
+                "<span class=\"flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[#1473e6] text-[10px] font-bold text-white\">{}</span>",
+                if is_active { 1 } else { 2 }
+            ));
         }
         out.push_str("<span class=\"relative flex h-4 w-4 shrink-0 items-center justify-center\">");
         if doc.dirty {
@@ -221,9 +235,25 @@ fn tabbar(app: &App) -> String {
         ));
     }
     out.push_str(&format!(
-        "<button data-cmd=\"open\" title=\"Otwórz plik PDF\" class=\"mb-px ml-1 flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-md text-[#555] hover:bg-white/70\">{}</button>",
-        icon("Plus", 15)
+        "<button data-cmd=\"tab-menu\" title=\"Nowy plik: utwórz pusty PDF, połącz pliki albo otwórz\" class=\"relative mb-0.5 flex h-[27px] shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[12px] text-[#555] transition-colors hover:bg-white/70\">{}</button>",
+        icon("Plus", 16)
     ));
+    if app.tab_menu {
+        out.push_str("<div class=\"fixed inset-0 z-[95]\" data-cmd=\"tab-menu\"></div>");
+        out.push_str("<div class=\"absolute left-2 top-[38px] z-[96] w-[230px] rounded-lg border border-[#d0d0d0] bg-white py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.22)]\">");
+        for (ic, label, cmd) in [
+            ("FilePlus2", "Utwórz plik PDF", "dlg:newpdf"),
+            ("Combine", "Połącz pliki", "dlg:merge"),
+            ("FileText", "Otwórz pliki", "open"),
+        ] {
+            out.push_str(&format!(
+                "<button data-cmd=\"{cmd}\" class=\"flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] text-[#222] hover:bg-[#e8f0fb]\"><span class=\"text-[#444]\">{}</span><span class=\"flex-1\">{}</span></button>",
+                icon(ic, 15),
+                esc(label)
+            ));
+        }
+        out.push_str("</div>");
+    }
     out.push_str("</div></div></div>");
     out
 }
@@ -293,12 +323,36 @@ fn menubar(app: &App) -> String {
     out
 }
 
+fn tbtn(icon_name: &str, label: Option<&str>, title: &str, cmd: &str, disabled: bool, active: bool, caret: bool) -> String {
+    let cls = if disabled {
+        "cursor-not-allowed text-[#b5b5b5]"
+    } else if active {
+        "bg-[#d6e6fb] text-[#0b4fa8]"
+    } else {
+        "text-[#333] hover:bg-[#ececec]"
+    };
+    format!(
+        "<button data-cmd=\"{cmd}\" title=\"{t}\" aria-label=\"{t}\"{dis} class=\"flex h-8 items-center gap-1.5 rounded-md px-2 text-[12.5px] transition-colors {cls}\">{icon}{label}{caret}</button>",
+        t = esc(title),
+        dis = if disabled { " disabled" } else { "" },
+        cls = cls,
+        icon = icon(icon_name, 16),
+        label = match label {
+            Some(text) => format!("<span class=\"hidden whitespace-nowrap xl:inline\">{}</span>", esc(text)),
+            None => String::new(),
+        },
+        caret = if caret { icon_c("ChevronDown", 12, "-ml-0.5 opacity-60") } else { String::new() }
+    )
+}
+
 fn toolstrip(app: &App) -> String {
-    let has = app.has_doc();
+    let has_doc = app.has_doc();
     let sel = app.selected_pages().len();
     let organize = app.mode == Mode::Organize;
-    let mut out = String::new();
-    out.push_str("<div class=\"flex min-h-[46px] shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-[#d4d4d4] bg-white px-3 py-1\">");
+    let split = app.second.is_some();
+    let mut out = String::from(
+        "<div class=\"relative flex min-h-[46px] shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-[#d4d4d4] bg-white px-3 py-1\">",
+    );
     out.push_str("<div class=\"mr-2 flex rounded-lg bg-[#efefef] p-0.5\">");
     out.push_str(&format!(
         "<button data-cmd=\"mode:view\" class=\"flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[12.5px] font-semibold transition-colors {}\">{} Wyświetl</button>",
@@ -311,43 +365,67 @@ fn toolstrip(app: &App) -> String {
         icon("LayoutGrid", 14)
     ));
     out.push_str("</div>");
-    out.push_str(&btn("FolderOpen", Some("Otwórz"), "Otwórz plik PDF", "open", false, false, false));
-    out.push_str(&btn("Undo2", None, "Cofnij", "undo", app.undo.is_empty(), false, false));
-    out.push_str(&btn("Redo2", None, "Ponów", "redo", app.redo.is_empty(), false, false));
-    out.push_str(sep());
-    out.push_str(&btn("RotateCcw", Some("Obróć"), "Obróć w lewo", "rot:ccw", sel == 0, false, false));
-    out.push_str(&btn("RotateCw", None, "Obróć w prawo", "rot:cw", sel == 0, false, false));
-    out.push_str(&btn("CopyPlus", Some("Duplikuj"), "Duplikuj zaznaczone strony", "dup", sel == 0, false, false));
-    out.push_str(&btn("Trash2", None, "Usuń zaznaczone strony", "del", sel == 0, false, false));
-    out.push_str(&btn("FilePlus2", Some("Wstaw"), "Wstaw pustą stronę", "insert-blank", !has, false, true));
-    out.push_str(&btn("Scissors", Some("Wyciągnij"), "Wyciągnij zaznaczone strony do nowego pliku", "extract", sel == 0, false, false));
-    out.push_str(&btn("Combine", Some("Połącz"), "Połącz pliki", "dlg:merge", !has, false, false));
-    out.push_str(sep());
-    out.push_str(&btn("Hash", Some("Nagłówek i stopka"), "Numeracja, nagłówek i stopka", "dlg:hf", !has, false, false));
-    out.push_str(&btn("Droplets", Some("Znak wodny"), "Znak wodny", "dlg:wm", !has, false, false));
-    out.push_str(&btn("Printer", Some("Drukuj"), "Drukuj", "dlg:print", !has, false, false));
-    out.push_str(sep());
-    out.push_str(&btn("ZoomIn", None, "Powiększ", "zoom:in", !has, false, false));
-    out.push_str(&format!(
-        "<span class=\"px-1 text-[12px] tabular-nums text-[#555]\">{}%</span>",
-        (app.zoom * 100.0).round() as i64
-    ));
-    out.push_str(&btn("ZoomOut", None, "Pomniejsz", "zoom:out", !has, false, false));
-    out.push_str(&btn("Maximize", Some("Dopasuj"), "Dopasuj do okna", "zoom:fit", !has, false, false));
-    out.push_str(sep());
-    out.push_str(&btn("Search", Some("Znajdź"), "Znajdź tekst w dokumencie", "find:open", !has || organize, false, false));
-    out.push_str(&btn("MessageSquare", Some("Komentarze"), "Panel komentarzy", "sidebar", !has, app.sidebar, false));
-    out.push_str("<div class=\"ml-auto flex items-center gap-2 text-[11.5px] text-[#666]\">");
-    if let Some(doc) = app.active_doc() {
+
+    out.push_str(&tbtn("FolderOpen", Some("Otwórz"), "Otwórz plik PDF", "open", false, false, false));
+    out.push_str(&tbtn("Undo2", None, "Cofnij", "undo", app.undo.is_empty(), false, false));
+    out.push_str(&tbtn("Redo2", None, "Ponów", "redo", app.redo.is_empty(), false, false));
+
+    if organize && has_doc {
+        out.push_str(sep());
+        out.push_str(&tbtn("CheckSquare", None, "Zaznacz wszystkie strony (Ctrl+A)", "sel:all", false, false, false));
+        out.push_str(&tbtn("RotateCcw", None, "Obróć w lewo", "rot:ccw", sel == 0, false, false));
+        out.push_str(&tbtn("RotateCw", None, "Obróć w prawo", "rot:cw", sel == 0, false, false));
+        out.push_str(&tbtn("Trash2", None, "Usuń zaznaczone strony (Delete)", "del", sel == 0, false, false));
+        out.push_str(sep());
+        out.push_str(&tbtn("Copy", Some("Duplikuj"), "Duplikuj zaznaczone strony", "dup", sel == 0, false, false));
+        out.push_str(&tbtn("FilePlus2", Some("Pusta"), "Wstaw pustą stronę", "insert-blank", false, false, false));
+        out.push_str(&tbtn("FileInput", Some("Z pliku"), "Wstaw strony z innego pliku PDF", "insert-file", false, false, false));
+        out.push_str(&tbtn("Scissors", Some("Wyodrębnij"), "Wyodrębnij zaznaczone strony do nowego pliku", "extract", sel == 0, false, false));
+        out.push_str(&tbtn("CopyPlus", Some("Kopiuj do"), "Skopiuj zaznaczone strony do innego pliku (oryginał zostaje bez zmian)", "copy", sel == 0, false, true));
+    }
+
+    out.push_str("<div class=\"ml-auto flex shrink-0 items-center gap-1\">");
+    if organize {
+        out.push_str(&tbtn("Columns2", Some("Dwa pliki"), "Podziel widok na dwa pliki obok siebie", "split", !has_doc, split, false));
         out.push_str(&format!(
-            "{} {}{}{}",
-            doc.pages.len(),
-            plural_pages(doc.pages.len()),
-            if sel > 0 { format!(" · zaznaczono {sel}") } else { String::new() },
-            if rule_count(&doc.hf) > 0 { format!(" · reguły stron: {}", rule_count(&doc.hf)) } else { String::new() }
+            "<div class=\"mx-1 flex items-center gap-2 text-[#777]\" title=\"Rozmiar miniatur\">{}<input type=\"range\" min=\"110\" max=\"300\" step=\"2\" value=\"{}\" data-bind=\"thumb\" class=\"h-1 w-16 cursor-pointer accent-[#1473e6]\">{}</div>{}",
+            icon("LayoutGrid", 12),
+            app.thumb.round() as i64,
+            icon("LayoutGrid", 17),
+            sep()
         ));
     }
-    out.push_str("</div></div>");
+    out.push_str(&tbtn("MessageSquarePlus", Some("Komentarz"), "Dodaj komentarz", "tool:comment", !has_doc, app.comment_tool, true));
+    out.push_str(&tbtn("PenTool", Some("Edytuj PDF"), "Edytuj tekst i obrazy w PDF", "tool:text", !has_doc, app.text_tool, true));
+    out.push_str(&tbtn("Hash", Some("Nagłówek i stopka"), "Nagłówek i stopka (numeracja stron)", "dlg:hf", !has_doc, false, false));
+    out.push_str(&tbtn("Printer", Some("Drukuj"), "Drukuj (Ctrl+P)", "dlg:print", !has_doc, false, false));
+    out.push_str(&format!(
+        "<button data-cmd=\"save\"{dis} title=\"Zapisz (Ctrl+S)\" class=\"ml-1 flex h-8 items-center gap-1.5 rounded-full bg-[#1473e6] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0d66d0] disabled:cursor-not-allowed disabled:bg-[#b9cfe9]\">{} Zapisz</button></div>",
+        icon("Save", 15),
+        dis = if has_doc { "" } else { " disabled" }
+    ));
+    out.push_str(&format!(
+        "<button data-cmd=\"more\" title=\"Więcej – dostosuj pasek narzędzi\" aria-label=\"Więcej\" class=\"ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#0b57d0] text-white hover:bg-[#0a49ad]\">{}</button>",
+        icon("MoreHorizontal", 16)
+    ));
+    if app.more_menu {
+        out.push_str("<div class=\"fixed inset-0 z-[95]\" data-cmd=\"more\"></div>");
+        out.push_str("<div class=\"absolute right-2 top-[44px] z-[96] w-[250px] rounded-lg border border-[#d0d0d0] bg-white py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.22)]\">");
+        for (ic, label, cmd) in [
+            ("Settings2", "Dostosuj pasek narzędzi", "more:customize"),
+            ("RotateCcw", "Zresetuj pasek narzędzi", "more:reset"),
+            ("EyeOff", "Ukryj pasek narzędzi (F8)", "more:hide"),
+            ("PanelLeft", "Ukryj lewy pasek narzędzi (F7)", "more:left"),
+        ] {
+            out.push_str(&format!(
+                "<button data-cmd=\"{cmd}\" class=\"flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] text-[#222] hover:bg-[#e8f0fb]\"><span class=\"text-[#444]\">{}</span><span class=\"flex-1\">{}</span></button>",
+                icon(ic, 15),
+                esc(label)
+            ));
+        }
+        out.push_str("</div>");
+    }
+    out.push_str("</div>");
     out
 }
 
@@ -388,44 +466,58 @@ fn all_tools_panel(app: &App) -> String {
 }
 
 fn home(app: &App) -> String {
-    let mut out = String::new();
-    out.push_str("<div class=\"flex min-h-0 flex-1 overflow-auto bg-[#ececec] p-4 sm:p-8\"><div class=\"m-auto w-full max-w-[860px]\">");
+    let mut out = String::from("<div class=\"flex min-h-0 flex-1 overflow-auto bg-[#ececec] p-4 sm:p-8\"><div class=\"m-auto w-full max-w-[860px]\">");
     if app.has_doc() {
         out.push_str(&format!(
-            "<button data-cmd=\"home\" class=\"mb-4 flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-[#1473e6] shadow-sm hover:bg-[#eaf2fe]\">{} Wróć do otwartego dokumentu</button>",
+            "<button data-cmd=\"home:back\" class=\"mb-4 flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-[#1473e6] shadow-sm hover:bg-[#eaf2fe]\">{} Wróć do otwartego dokumentu</button>",
             icon("ArrowLeft", 14)
         ));
     }
-    out.push_str("<div class=\"mb-8 text-center\">");
-    out.push_str("<span class=\"mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#e03a3e] to-[#9c1518] text-[26px] font-black text-white shadow-lg shadow-red-300/50\">Pf</span>");
-    out.push_str("<h1 class=\"text-[28px] font-bold tracking-tight text-[#1f1f1f]\">PdfForge – organizuj, edytuj i drukuj pliki PDF</h1>");
-    out.push_str("<p class=\"mx-auto mt-2 max-w-[560px] text-[14px] leading-relaxed text-[#666]\">Otwórz kilka plików, przeciągaj strony między kartami, łącz i dziel dokumenty, dodawaj numerację, nagłówek i stopkę, podpisuj i drukuj — z podglądem na żywo. Pliki nie opuszczają Twojego komputera.</p>");
-    out.push_str("</div>");
+    out.push_str(&format!(
+        "<div class=\"mb-8 text-center\"><img src=\"icon.png\" alt=\"PdfForge\" class=\"mx-auto mb-4 h-16 w-16 rounded-2xl shadow-lg shadow-red-300/50\" draggable=\"false\">\
+         <h1 class=\"text-[28px] font-bold tracking-tight text-[#1f1f1f]\">PdfForge – organizuj, edytuj i drukuj pliki PDF</h1>\
+         <p class=\"mx-auto mt-2 max-w-[560px] text-[14px] leading-relaxed text-[#666]\">Otwórz kilka plików, przeciągaj strony między kartami, łącz i dziel dokumenty, dodawaj numerację, nagłówek i stopkę, podpisuj i drukuj — z podglądem na żywo. Pliki nie opuszczają Twojego komputera.</p></div>"
+    ));
 
     if !app.recent.is_empty() {
-        out.push_str("<div class=\"mb-4 rounded-2xl border border-[#e2e2e2] bg-white p-4\"><div class=\"mb-2 flex items-center gap-2 text-[13px] font-semibold text-[#333]\">");
-        out.push_str(&icon_c("Clock", 15, "text-[#1473e6]"));
-        out.push_str("Ostatnio otwierane</div><div class=\"flex flex-col gap-1\">");
-        for (name, count) in app.recent.iter().take(3) {
+        out.push_str("<div class=\"mb-4\"><div class=\"rounded-2xl border border-[#d6d6d6] bg-white p-4\">");
+        out.push_str(&format!(
+            "<div class=\"mb-2 flex items-center gap-2 text-[13px] font-semibold text-[#333]\">{} Ostatnio otwierane<span class=\"rounded-full bg-[#eef2f8] px-2 py-0.5 text-[11px] font-semibold text-[#58708f]\">{}</span>\
+             <button data-cmd=\"recent:clear\" class=\"ml-auto flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-normal text-[#777] hover:bg-[#f2f2f2] hover:text-[#c0392b]\" title=\"Usuń z listy wszystkie pliki (same pliki zostają na dysku)\">{} Wyczyść listę</button></div>",
+            icon_c("Clock", 15, "text-[#1473e6]"),
+            app.recent.len(),
+            icon("Trash2", 12)
+        ));
+        out.push_str("<div class=\"flex max-h-[min(44vh,360px)] flex-col gap-1 overflow-y-auto pr-1\">");
+        for (i, (name, count)) in app.recent.iter().take(8).enumerate() {
             out.push_str(&format!(
-                "<div class=\"flex items-center justify-between rounded-lg border border-[#e2e2e2] px-2.5 py-1.5 text-[12.5px]\"><span class=\"truncate text-[#222]\">{}</span><span class=\"text-[11px] text-[#777]\">{} str.</span></div>",
-                esc(name),
-                count
+                "<div class=\"group flex items-center gap-3 rounded-lg border border-transparent px-2 py-1.5 hover:border-[#c9dcf6] hover:bg-[#f4f8fe]\">\
+                 <button data-cmd=\"recent-open:{i}\" class=\"flex min-w-0 flex-1 items-center gap-3 text-left\" title=\"{name}\">\
+                 <span class=\"flex h-[46px] w-[36px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] border border-[#dcdcdc] bg-[#f5f5f5]\">{ft}</span>\
+                 <span class=\"min-w-0\"><span class=\"block truncate text-[13px] font-semibold text-[#222]\">{name}</span>\
+                 <span class=\"block truncate text-[11.5px] text-[#777]\">{count} str.</span></span></button>\
+                 <button data-cmd=\"recent-rm:{i}\" class=\"rounded p-1.5 text-[#999] opacity-0 hover:bg-[#fde8e6] hover:text-[#c0392b] group-hover:opacity-100\" title=\"Usuń z listy\">{x}</button></div>",
+                name = esc(name),
+                ft = icon_c("FileText", 16, "text-[#aaa]"),
+                x = icon("X", 14)
             ));
         }
-        out.push_str("</div></div>");
+        out.push_str("</div></div></div>");
     }
 
     out.push_str("<div class=\"grid gap-4 md:grid-cols-[1fr_1.1fr]\">");
-    out.push_str("<button data-cmd=\"open\" class=\"group flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#bdbdbd] bg-white px-8 py-12 text-center transition-colors hover:border-[#1473e6] hover:bg-[#f4f8fe]\">");
-    out.push_str(&icon_c("FolderOpen", 38, "text-[#1473e6]"));
-    out.push_str("<div class=\"text-[16px] font-semibold text-[#222]\">Otwórz plik PDF</div>");
-    out.push_str("<div class=\"text-[12.5px] text-[#777]\">kliknij lub upuść pliki tutaj – także z telefonu, pendrive’a lub chmury</div>");
-    out.push_str("</button>");
+    out.push_str(&format!(
+        "<button data-cmd=\"open\" oncontextmenu=\"return false\" class=\"group flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#bdbdbd] bg-white px-8 py-12 text-center transition-colors hover:border-[#1473e6] hover:bg-[#f4f8fe]\">\
+         <span class=\"text-[#1473e6]\">{}</span><div class=\"text-[16px] font-semibold text-[#222]\">Otwórz plik PDF</div>\
+         <div class=\"text-[12.5px] text-[#777]\">kliknij lub upuść pliki tutaj – także z telefonu, pendrive’a lub chmury</div>\
+         <span data-cmd=\"dlg:url\" class=\"mt-1 rounded-full border border-[#1473e6] px-3 py-1 text-[12px] font-semibold text-[#1473e6] hover:bg-[#e8f0fb]\">Otwórz z adresu URL (OneDrive, Dysk Google…)</span></button>",
+        icon("FolderOpen", 38)
+    ));
     out.push_str("<div class=\"rounded-2xl border border-[#d6d6d6] bg-white p-5\">");
-    out.push_str("<div class=\"mb-3 flex items-center gap-2 text-[13px] font-semibold text-[#333]\">");
-    out.push_str(&icon_c("Sparkles", 15, "text-[#1473e6]"));
-    out.push_str("Wypróbuj na przykładowych plikach</div><div class=\"flex max-h-[min(52vh,420px)] flex-col gap-1.5 overflow-y-auto pr-1\">");
+    out.push_str(&format!(
+        "<div class=\"mb-3 flex items-center gap-2 text-[13px] font-semibold text-[#333]\">{} Wypróbuj na przykładowych plikach</div><div class=\"flex max-h-[min(52vh,420px)] flex-col gap-1.5 overflow-y-auto pr-1\">",
+        icon_c("Sparkles", 15, "text-[#1473e6]")
+    ));
     for sample in samples_info() {
         out.push_str(&format!(
             "<button data-cmd=\"sample:{}\" class=\"flex shrink-0 items-center gap-2.5 rounded-lg border border-[#e2e2e2] px-2.5 py-1.5 text-left transition-colors hover:border-[#1473e6] hover:bg-[#f4f8fe]\">\
@@ -438,7 +530,7 @@ fn home(app: &App) -> String {
     out.push_str("<div class=\"mt-8 grid gap-4 text-[12.5px] text-[#555] md:grid-cols-3\">");
     for (ic, title, desc) in [
         ("Layers", "Karty plików", "Każdy PDF ma własną kartę. Upuść strony na kartę, aby skopiować je do innego pliku – oryginał zostaje nienaruszony."),
-        ("MoveRight", "Przeciąganie między plikami", "Otwórz kilka PDF-ów w kartach i przeciągaj strony na inną kartę – powstaje kopia, oryginał zostaje nienaruszony."),
+        ("MoveRight", "Dwa pliki obok siebie", "Włącz „Dwa pliki” i przeciągaj strony między oknami. Ctrl/Alt kopiuje zamiast przenosić."),
         ("MousePointerSquareDashed", "Zaznaczanie stron", "Kliknij, Ctrl/Shift lub obrysuj prostokątem. Wiele stron przeciągniesz naraz."),
     ] {
         out.push_str(&format!(
@@ -595,6 +687,56 @@ fn src_color(id: &str) -> String {
     PALETTE[(h as usize) % PALETTE.len()].to_string()
 }
 
+fn left_toolbar(app: &App) -> String {
+    let has_doc = app.has_doc();
+    let mut out = String::from(
+        "<div style=\"width:52px\" aria-label=\"Lewy pasek narzędzi\" role=\"toolbar\" class=\"flex shrink-0 flex-col items-center overflow-y-auto border-r border-[#d6d6d6] bg-[#efefef] py-2\">",
+    );
+    out.push_str("<div class=\"flex flex-col items-center rounded-xl border border-[#d2d2d2] bg-white px-[3px] pb-1.5 pt-1 shadow-[0_2px_8px_rgba(0,0,0,0.14)]\">");
+    out.push_str("<div class=\"mb-1 h-[3px] w-6 rounded-full bg-[#c3c3c3]\" aria-hidden=\"true\"></div>");
+    let items: [(&str, &str, &str, &str, bool); 14] = [
+        ("MousePointer2", "tool:select", "Zaznacz", "Wskaźnik (zaznaczanie tekstu i obiektów)", !app.text_tool && !app.comment_tool),
+        ("Hand", "tool:hand", "Rączka", "Przesuwanie widoku", false),
+        ("ZoomIn", "tool:zoomtool", "Lupa", "Powiększ widok", false),
+        ("Zap", "tool:dynzoom", "Dopasuj", "Dopasuj stronę do okna", false),
+        ("Search", "tool:loupe", "Lupa punktowa", "Powiększ fragment strony", false),
+        ("Copy", "tool:snapshot", "Zrzut strony", "Zapisz obraz strony", false),
+        ("", "", "", "", false),
+        ("MessageSquare", "tool:comment", "Komentarz", "Dodawaj komentarze", app.comment_tool),
+        ("Highlighter", "tool:draw", "Rysuj", "Zaznaczanie i rysowanie", false),
+        ("PenTool", "tool:text", "Edytuj tekst", "Dodaj / edytuj tekst", app.text_tool),
+        ("FileSignature", "dlg:about", "Podpis", "Podpis elektroniczny", false),
+        ("", "", "", "", false),
+        ("Save", "save", "Zapisz", "Zapisz PDF", false),
+        ("Printer", "dlg:print", "Drukuj", "Drukuj", false),
+    ];
+    for (ic, cmd, label, tip, active) in items {
+        if ic.is_empty() {
+            out.push_str("<div class=\"my-1 h-px w-6 bg-[#dcdcdc]\"></div>");
+            continue;
+        }
+        let (cls, icon_cls) = if !has_doc {
+            ("cursor-not-allowed text-[#b9b9b9]", "")
+        } else if active {
+            ("bg-[#0b57d0] text-white", "")
+        } else {
+            ("text-[#2b2b2b] hover:bg-[#e8e8e8]", "")
+        };
+        out.push_str(&format!(
+            "<button data-cmd=\"{cmd}\" title=\"{tip}\" aria-label=\"{label}\"{} style=\"width:34px;height:34px\" class=\"flex items-center justify-center rounded-md transition-colors {cls}\">{}{}</button>",
+            if has_doc { "" } else { " disabled" },
+            icon(ic, 17),
+            icon_cls
+        ));
+    }
+    out.push_str(&format!(
+        "<button data-cmd=\"more\" title=\"Więcej – dostosuj pasek narzędzi\" aria-label=\"Więcej\" class=\"mt-1.5 flex h-8 w-8 items-center justify-center rounded-md bg-[#0b57d0] text-white hover:bg-[#0a49ad]\">{}</button>",
+        icon("MoreHorizontal", 16)
+    ));
+    out.push_str("</div></div>");
+    out
+}
+
 fn viewer(app: &mut App) -> String {
     let mut out = String::new();
     let page_index = app.page;
@@ -614,6 +756,7 @@ fn viewer(app: &mut App) -> String {
     let find_hits: Vec<(usize, usize)> = app.find_hits.clone();
 
     out.push_str("<div class=\"flex min-h-0 flex-1\">");
+    out.push_str(&left_toolbar(app));
     // thumbnail rail
     out.push_str("<div class=\"pc-scroll flex w-[132px] shrink-0 flex-col gap-2 overflow-y-auto border-r border-[#d0d0d0] bg-[#f7f7f7] px-2 py-3\" data-scroll=\"rail\">");
     for (idx, p) in pages.iter().enumerate() {

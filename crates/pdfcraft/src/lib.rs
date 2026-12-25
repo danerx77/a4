@@ -118,7 +118,67 @@ fn exec(app: &mut App, cmd: &str) -> bool {
         None => (cmd, ""),
     };
     let mut handled = true;
+    if !matches!(cmd, "tab-menu" | "more") {
+        app.tab_menu = false;
+        app.more_menu = false;
+    }
     match head {
+        "two" => return exec(app, rest),
+        "tab-menu" => app.tab_menu = !app.tab_menu,
+        "more" => app.more_menu = !app.more_menu,
+        "more:customize" => app.notify("Dostosuj pasek narzędzi: użyj menu Widok → Dostosuj pasek narzędzi"),
+        "more:reset" => {}
+        "split" => {
+            if app.second.is_some() {
+                app.second = None;
+            } else if app.docs.len() > 1 {
+                let other = if app.active == 0 { 1 } else { 0 };
+                app.second = Some(other);
+                app.focus = 0;
+                app.mode = Mode::Organize;
+            } else {
+                app.notify("Otwórz drugi plik, aby porównać dwa dokumenty obok siebie");
+            }
+        }
+        "insert-file" => {
+            let index = match app.active_doc() {
+                Some(doc) => {
+                    let sel = app.selected_pages();
+                    let last = doc
+                        .pages
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, p)| sel.iter().any(|s| s.id == p.id))
+                        .map(|(i, _)| i)
+                        .max();
+                    match last {
+                        Some(i) => i + 1,
+                        None => doc.pages.len(),
+                    }
+                }
+                None => 0,
+            };
+            app.insert_at = Some(index);
+            js::open_file("pdf");
+        }
+        "recent:clear" => {
+            app.recent.clear();
+            js::storage_set("pdfforge.recent", "");
+        }
+        "recent-rm" => {
+            if let Some(i) = num::<usize>(rest) {
+                if i < app.recent.len() {
+                    app.recent.remove(i);
+                    let stored: Vec<String> = app.recent.iter().map(|(n, c)| format!("{n}\u{1}{c}")).collect();
+                    js::storage_set("pdfforge.recent", &stored.join("\u{2}"));
+                }
+            }
+        }
+        "recent-open" => {
+            app.notify("Wskaż plik ponownie – przeglądarka nie zachowuje dostępu do plików między sesjami");
+            js::open_file("pdf");
+        }
+        "home:back" => app.home = false,
         "open" => js::open_file("pdf"),
         "save" => {
             let enc = encrypt_spec(app);
@@ -172,6 +232,23 @@ fn exec(app: &mut App, cmd: &str) -> bool {
         "move-start" => app.move_selection_to("start"),
         "move-end" => app.move_selection_to("end"),
         "tool" => match rest {
+            "select" => {
+                app.text_tool = false;
+                app.comment_tool = false;
+                app.annot_active = false;
+            }
+            "hand" => app.notify("Przesuwanie: przeciągnij stronę lub użyj kółka myszy"),
+            "zoomtool" => app.zoom = (app.zoom * 1.25).clamp(0.12, 6.0),
+            "dynzoom" => app.zoom = app.fit_zoom(),
+            "loupe" => app.notify("Lupa punktowa – powiększanie fragmentu strony będzie dostępne wkrótce"),
+            "snapshot" => app.notify("Zrzut strony do obrazu będzie dostępny wkrótce"),
+            "draw" => {
+                app.comment_tool = true;
+                app.annot_active = true;
+                app.text_tool = false;
+                app.mode = Mode::View;
+                app.sidebar = true;
+            }
             "text" => {
                 app.text_tool = !app.text_tool;
                 app.comment_tool = false;
@@ -1098,6 +1175,20 @@ pub extern "C" fn pf_file(name_ptr: *const u8, name_len: usize, data_ptr: *const
         let mut app = cell.borrow_mut();
         if app.dialog == Some(Dialog::OpenPassword) {
             app.pending_open_password = Some((name, bytes));
+        } else if app.insert_at.is_some() && app.has_doc() {
+            let index = app.insert_at.take().unwrap_or(0);
+            let target = app.active_id();
+            let before = app.docs.len();
+            app.open_bytes(&name, bytes);
+            if app.docs.len() > before {
+                let new_idx = app.active;
+                let src_id = app.active_id();
+                let ids: Vec<String> = app.active_doc().map(|d| d.pages.iter().map(|p| p.id.clone()).collect()).unwrap_or_default();
+                let n = ids.len();
+                app.drop_pages(&src_id, &ids, &target, index);
+                app.close_doc(new_idx);
+                app.notify(format!("Wstawiono {n} {}", crate::model::plural_pages(n)));
+            }
         } else {
             app.open_bytes(&name, bytes);
         }

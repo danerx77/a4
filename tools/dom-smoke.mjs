@@ -115,7 +115,7 @@ expect('thumbnails painted', [...document.querySelectorAll('[data-card] img[data
 // --- selection + toolbar actions
 click('[data-card]');
 expect('card selected', document.querySelectorAll('[data-card][data-sel="1"]').length === 1);
-clickText('button', 'Obróć');
+click('[data-cmd="rot:cw"]');
 await wait(30);
 expect('rotate kept the document', document.querySelectorAll('[data-card]').length === 8);
 
