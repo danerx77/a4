@@ -122,8 +122,18 @@ fn exec(app: &mut App, cmd: &str) -> bool {
         app.tab_menu = false;
         app.more_menu = false;
     }
+    if !matches!(cmd, "palette") && !cmd.starts_with("palette") {
+        app.palette = false;
+    }
     match head {
         "two" => return exec(app, rest),
+        "palette" => {
+            app.palette = !app.palette;
+            app.palette_q.clear();
+            if app.palette {
+                js::focus_hint("palette:q");
+            }
+        }
         "tab-menu" => app.tab_menu = !app.tab_menu,
         "more" => app.more_menu = !app.more_menu,
         "more:customize" => app.notify("Dostosuj pasek narzędzi: użyj menu Widok → Dostosuj pasek narzędzi"),
@@ -987,6 +997,11 @@ fn apply_bind(app: &mut App, key: &str, val: &str) {
             Some("printer") => app.print.printer = val.to_string(),
             _ => {}
         },
+        "palette" => {
+            if parts.get(1) == Some(&"q") {
+                app.palette_q = val.to_string();
+            }
+        }
         "num" => match parts.get(1).copied() {
             Some("range") => app.num.range = val.to_string(),
             Some("scope-picker") => app.num.scope = val.to_string(),
@@ -1185,6 +1200,36 @@ fn key_event(key: &str, ctrl: bool, shift: bool, alt: bool) -> bool {
                 app.delete_annot(&id);
             } else {
                 app.delete_selection();
+            }
+        }
+        "k" if ctrl => {
+            app.palette = !app.palette;
+            app.palette_q.clear();
+            if app.palette {
+                js::focus_hint("palette:q");
+            }
+        }
+        "enter" if app.palette => {
+            let q = app.palette_q.trim().to_lowercase();
+            let mut first: Option<String> = None;
+            for (_menu, items) in crate::ui::menus(app) {
+                for it in items {
+                    if it.header || it.disabled {
+                        continue;
+                    }
+                    let hay = format!("{} {} {}", _menu, it.label, it.hint).to_lowercase();
+                    if q.is_empty() || hay.contains(&q) {
+                        first = Some(it.cmd.to_string());
+                        break;
+                    }
+                }
+                if first.is_some() {
+                    break;
+                }
+            }
+            app.palette = false;
+            if let Some(cmd) = first {
+                exec(app, &cmd);
             }
         }
         "o" if ctrl => js::open_file("pdf"),

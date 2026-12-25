@@ -178,6 +178,8 @@ pub struct App {
     pub print: PrintPrefs,
     pub num: NumDraft,
     pub num_sel: Vec<bool>,
+    pub palette: bool,
+    pub palette_q: String,
     pub dialog: Option<Dialog>,
     pub new_pdf: NewPdfDraft,
     pub save: SaveDraft,
@@ -270,6 +272,8 @@ impl App {
             print: PrintPrefs::default(),
             num: NumDraft::default(),
             num_sel: Vec::new(),
+            palette: false,
+            palette_q: String::new(),
             dialog: None,
             new_pdf: NewPdfDraft::default(),
             save: SaveDraft {

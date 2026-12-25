@@ -177,6 +177,9 @@ pub fn render_root(app: &mut App) -> String {
     if app.tools_open {
         out.push_str(&all_tools_panel(app));
     }
+    if app.palette {
+        out.push_str(&palette(app));
+    }
     if app.find_open && !app.has_doc() {
         app.find_open = false;
     }
@@ -1161,6 +1164,51 @@ fn hf_overlay(doc: &crate::model::DocState, pos: usize, scale: Option<f64>) -> S
             text = esc(&item.text)
         ));
     }
+    out
+}
+
+/// Paleta poleceń (Ctrl+K) – `CommandPalette.tsx`: szukanie po nazwie i skrócie.
+fn palette(app: &App) -> String {
+    let q = app.palette_q.trim().to_lowercase();
+    let mut hits: Vec<(&'static str, &'static str, &'static str)> = Vec::new();
+    for (menu, items) in menus(app) {
+        for it in items {
+            if it.header || it.disabled || it.cmd == "dlg:noop" {
+                continue;
+            }
+            let hay = format!("{} {} {}", menu, it.label, it.hint).to_lowercase();
+            if q.is_empty() || hay.contains(&q) {
+                hits.push((it.label, it.hint, it.cmd));
+            }
+            if hits.len() >= 60 {
+                break;
+            }
+        }
+    }
+    let mut out = String::from("<div class=\"fixed inset-0 z-[110] flex items-start justify-center bg-black/30 p-4 pt-[12vh]\" data-cmd=\"palette\">");
+    out.push_str("<div class=\"w-full max-w-[620px] overflow-hidden rounded-xl border border-[#cfcfcf] bg-white shadow-2xl\">");
+    out.push_str(&format!(
+        "<div class=\"flex items-center gap-2 border-b border-[#e6e6e6] px-3 py-2\">{}<input type=\"text\" data-bind=\"palette:q\" data-focus=\"palette:q\" value=\"{}\" placeholder=\"Wpisz nazwę polecenia… (np. numeracja, drukuj, znak wodny)\" class=\"h-8 flex-1 border-0 px-1 text-[13.5px] outline-none\" /></div>",
+        icon_c("Search", 16, "text-[#888]"),
+        esc(&app.palette_q)
+    ));
+    out.push_str("<div class=\"pc-scroll max-h-[52vh] overflow-y-auto py-1\">");
+    if hits.is_empty() {
+        out.push_str("<div class=\"px-4 py-6 text-center text-[12.5px] text-[#888]\">Brak pasującego polecenia</div>");
+    }
+    for (label, hint, cmd) in &hits {
+        out.push_str(&format!(
+            "<button data-cmd=\"{cmd}\" class=\"flex w-full items-center gap-2 px-4 py-[7px] text-left text-[13px] text-[#1f1f1f] hover:bg-[#e8f0fb]\"><span class=\"w-3.5 shrink-0\"></span><span class=\"min-w-0 flex-1 truncate\">{}</span><span class=\"ml-6 whitespace-nowrap text-[11.5px] text-[#777]\">{}</span></button>",
+            esc(label),
+            esc(hint)
+        ));
+    }
+    out.push_str("</div>");
+    out.push_str(&format!(
+        "<div class=\"flex items-center gap-3 border-t border-[#e6e6e6] bg-[#fafafa] px-3 py-1.5 text-[11.5px] text-[#777]\">{} polecenia · Enter uruchamia pierwsze · Esc zamyka</div>",
+        hits.len()
+    ));
+    out.push_str("</div></div>");
     out
 }
 
