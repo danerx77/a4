@@ -127,32 +127,51 @@ sieci — wszystko jest w `std`) oraz Node ≥ 18 (tylko CSS/ikony/testy).
 ## Co jest przeniesione 1:1
 
 - **Wygląd**: te same klasy Tailwind, kolory (`#1473e6`, `#ececec`, `#e3e3e3`…),
-  wysokości pasków (zakładki 38 px, menu 34 px, narzędzia 46 px), panel
-  komentarzy 300 px, panel „Wszystkie narzędzia" 320 px, karty stron z numerem.
+  wysokości pasków (pasek logo + kart 38 px, menu 34 px, narzędzia 46 px),
+  przełącznik „Wyświetl / Organizuj strony", prawy klaster paska (Komentarz,
+  Edytuj PDF, Nagłówek i stopka, Drukuj, niebieska pigułka „Zapisz", „Więcej"),
+  panel komentarzy 300 px, panel „Wszystkie narzędzia" 320 px, lewy pasek
+  narzędzi, ekran główny z „Ostatnio otwierane" i przykładami.
 - **7 menu** (Plik, Edycja, Strona, Widok, Narzędzia, Dokument, Pomoc) ze
-  skrótami i stanami `disabled`.
+  skrótami i stanami `disabled` + **paleta poleceń (Ctrl+K)**.
 - **Organizuj strony**: siatka kart, akcje z hoveru (obrót, duplikacja, usuwanie),
   zaznaczanie Ctrl/Shift, drag & drop stron (także na inną kartę = kopia),
-  strefa „Upuść tutaj, aby dodać strony na koniec".
+  strefa „Upuść tutaj, aby dodać strony na koniec", **dwa pliki obok siebie**,
+  suwak rozmiaru miniatur, „Wstaw strony z pliku".
 - **Wyświetl**: pasek miniatur, find-bar z podświetlaniem trafień, narzędzie
   tekstowe (czcionka, rozmiar, kolor, B/I/U), komentarze (zakreślenie,
   podkreślenie, przekreślenie, prostokąt, elipsa, notatka), panel komentarzy,
   zoom / dopasowanie do okna.
+- **Drukowanie**: okno z podglądem, zakres stron (`1-3, 5, 8-`), kopie i
+  sortowanie, papier/orientacja/dwustronność, skala, kolor, znaczniki,
+  „Zapisz jako PDF".
+- **Numeracja stron**: osobne okno z szablonami (`1`, `Strona 1 z N`, `– 1 –`),
+  stylem (arabski/rzymski/litery), pozycją (9 miejsc), numerem początkowym,
+  rozmiarem i zakresem; numer jest **widoczny na stronach, na wydruku i w
+  zapisanym PDF**.
 - **Okna**: nagłówek i stopka (szablony numeracji, Bates, zakresy, podzbiory,
-  marginesy), znak wodny, nowy PDF, zapisz jako + szyfrowanie hasłem,
-  właściwości, preferencje, druk, łączenie plików, otwieranie z URL, hasło do
-  pliku, pomoc / skróty / o programie, wstawianie pustych stron.
+  marginesy), znak wodny (widoczny na stronie), nowy PDF, zapisz jako +
+  szyfrowanie hasłem, właściwości, preferencje, druk, numeracja, łączenie
+  plików, otwieranie z URL, hasło do pliku, pomoc / skróty / o programie,
+  wstawianie pustych stron.
 - **Silnik**: parser PDF (w tym pliki uszkodzone), Flate/LZW/ASCII85, RC4 oraz
   AES-128/AES-256, renderer SVG z obrazami i czcionkami, zapis PDF z
-  komentarzami, formularzami, zakładkami i metadanymi, ponowne wczytanie
-  własnego pliku (round-trip sprawdzany testem).
+  nagłówkiem/stopką, numeracją, znakiem wodnym, komentarzami, formularzami,
+  zakładkami i metadanymi, ponowne wczytanie własnego pliku (round-trip
+  sprawdzany testem).
 
 ## Czego jeszcze nie ma
 
-- widoku „dwa pliki obok siebie" (przeciąganie między plikami działa przez karty),
-- zakładek **Konwertuj** (DOCX/XLSX/PPTX → PDF) i **Podpis elektroniczny** —
-  w oryginale to osobne, duże moduły,
-- edytora formularzy AcroForm w UI (silnik `pdfcore` już je zapisuje).
+Poniżej różnice względem wersji `27` (kolejność = plan pracy):
+
+- **panele boczne w widoku dokumentu**: zakładki (bookmarks), skróty, ustawienia panelu,
+- **edytor formularzy AcroForm** w UI (silnik `pdfcore` już je zapisuje),
+- **podpisy elektroniczne** (weryfikacja, podpis, lista zaufanych certyfikatów),
+- **wyszukiwanie zaawansowane**, podsumowanie komentarzy, sprawdzanie pisowni,
+- **PDF/A i PDF/X** (standards), portfolio, konwersje DOCX/XLSX/PPTX → PDF,
+- **wydruk strona po stronie** (indywidualne ustawienia każdej strony),
+- właściwości drukarki, profil drukarki, arkusz N-up / broszura,
+- pasek właściwości komentarza (Ctrl+E) i alternatywny styl ekranu głównego „A".
 
 ---
 
