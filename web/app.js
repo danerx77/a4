@@ -451,6 +451,25 @@
     return result.instance;
   }
 
+  /** Files passed on the command line of PdfForge.exe (Explorer "Otwórz za pomocą"). */
+  async function loadPendingFiles() {
+    try {
+      const res = await fetch('api/pending', { cache: 'no-store' });
+      if (!res.ok) return;
+      const list = await res.json();
+      if (!Array.isArray(list) || !list.length) return;
+      for (const item of list) {
+        const file = await fetch('api/file/' + item.id, { cache: 'no-store' });
+        if (!file.ok) continue;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        feedFile(item.name || 'dokument.pdf', bytes);
+      }
+      wasm.pf_files_done();
+    } catch (_) {
+      /* wersja webowa: brak API – nic sie nie dzieje */
+    }
+  }
+
   async function start() {
     try {
       const instance = await loadModule();
@@ -464,6 +483,7 @@
 
       onResize();
       wasm.pf_init();
+      await loadPendingFiles();
       if (boot) boot.remove();
     } catch (err) {
       console.error(err);

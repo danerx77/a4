@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/pdfcore", "crates/pdfcraft", "crates/pdfcraft-cli"]
+members = ["crates/pdfcore", "crates/pdfcraft", "crates/pdfcraft-cli", "crates/pdfcraft-desktop"]
 resolver = "2"
 
 [workspace.package]
