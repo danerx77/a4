@@ -1,0 +1,13 @@
+[package]
+name = "pdfcraft-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PdfForge command line / native harness"
+
+[[bin]]
+name = "pdfcraft"
+path = "src/main.rs"
+
+[dependencies]
+pdfcore = { path = "../pdfcore" }

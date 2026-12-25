@@ -1,0 +1,23 @@
+{
+  "name": "pdfforge-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Build-time tools for the Rust PdfForge port (Tailwind CSS + lucide icons)",
+  "dependencies": {
+    "@tailwindcss/cli": "4.1.17",
+    "lucide-static": "0.548.0",
+    "tailwindcss": "4.1.17"
+  },
+  "scripts": {
+    "icons": "node gen-icons.mjs",
+    "css": "tailwindcss -i src.css -o ../web/app.css --minify",
+    "all": "npm run icons && npm run css",
+    "smoke": "node smoke.mjs",
+    "dom": "node dom-smoke.mjs",
+    "coverage": "node cmd-coverage.mjs",
+    "test": "node smoke.mjs && node cmd-coverage.mjs && node dom-smoke.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>PdfForge – edytor PDF</title>
+    <meta
+      name="description"
+      content="PdfForge – organizuj, edytuj, komentuj i drukuj pliki PDF. Cały program napisany w Ruście i uruchamiany w przeglądarce (WebAssembly)."
+    />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body class="overflow-hidden bg-[#ececec]">
+    <div id="root" class="h-screen w-screen"></div>
+    <input id="file-input" type="file" accept="application/pdf,.pdf" multiple class="hidden" />
+    <div id="boot" class="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-3 bg-[#ececec] text-[13px] text-[#555]">
+      <div class="flex items-center gap-3">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#e03a3e] to-[#9c1518] text-[15px] font-black text-white shadow-sm">Pf</span>
+        <span class="text-[15px] font-semibold text-[#222]">PdfForge</span>
+      </div>
+      <div id="boot-msg">Uruchamiam silnik PDF w WebAssembly…</div>
+    </div>
+    <script src="app.js" defer></script>
+  </body>
+</html>
