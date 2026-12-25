@@ -66,6 +66,7 @@ pub enum Dialog {
     About,
     InsertPages,
     OpenPassword,
+    Numbering,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -73,6 +74,83 @@ pub struct Prefs {
     pub thumb: f64,
     pub theme: String,
     pub default_view: String,
+}
+
+/// Ustawienia okna drukowania (`PrintSettings` w `27/src/components/PrintDialog.tsx`).
+#[derive(Clone, Debug)]
+pub struct PrintPrefs {
+    pub printer: String,
+    /// all | current | selected | range
+    pub scope: String,
+    pub range: String,
+    pub copies: f64,
+    pub collate: bool,
+    pub reverse: bool,
+    /// simplex | duplex
+    pub sides: String,
+    /// auto | a4 | letter | legal
+    pub paper: String,
+    /// auto | portrait | landscape
+    pub orient: String,
+    /// fit | actual | shrink
+    pub fit: String,
+    /// skala wydruku w % (gdy `fit` = custom)
+    pub scale: f64,
+    pub color: String,
+    /// print | all | document
+    pub markup: String,
+}
+
+impl Default for PrintPrefs {
+    fn default() -> Self {
+        PrintPrefs {
+            printer: String::new(),
+            scope: "all".into(),
+            range: String::new(),
+            copies: 1.0,
+            collate: true,
+            reverse: false,
+            sides: "simplex".into(),
+            paper: "auto".into(),
+            orient: "auto".into(),
+            fit: "fit".into(),
+            scale: 100.0,
+            color: "color".into(),
+            markup: "print".into(),
+        }
+    }
+}
+
+/// Szkic okna „Numeracja stron” (`HFPagesDialog.tsx`).
+#[derive(Clone, Debug)]
+pub struct NumDraft {
+    pub fmt: String,
+    pub style: String,
+    pub start: f64,
+    pub size: f64,
+    pub color: String,
+    pub bold: bool,
+    /// footer-c | footer-r | footer-l | header-c | header-r | header-l
+    pub zone: String,
+    /// all | selected | range
+    pub scope: String,
+    pub range: String,
+}
+
+impl Default for NumDraft {
+    fn default() -> Self {
+        NumDraft {
+            fmt: "<<1>>".into(),
+            style: "arabic".into(),
+            start: 1.0,
+            size: 10.0,
+            color: "#000000".into(),
+            bold: false,
+            zone: "footer-c".into(),
+            scope: "all".into(),
+            range: String::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -97,6 +175,9 @@ pub struct App {
     pub tab_menu: bool,
     pub more_menu: bool,
     pub insert_at: Option<usize>,
+    pub print: PrintPrefs,
+    pub num: NumDraft,
+    pub num_sel: Vec<bool>,
     pub dialog: Option<Dialog>,
     pub new_pdf: NewPdfDraft,
     pub save: SaveDraft,
@@ -186,6 +267,9 @@ impl App {
             tab_menu: false,
             more_menu: false,
             insert_at: None,
+            print: PrintPrefs::default(),
+            num: NumDraft::default(),
+            num_sel: Vec::new(),
             dialog: None,
             new_pdf: NewPdfDraft::default(),
             save: SaveDraft {
@@ -240,6 +324,41 @@ impl App {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// Strony do wydruku według ustawień okna drukowania (indeksy 0-based, w kolejności drukowania).
+    pub fn print_indices(&self) -> Vec<usize> {
+        let total = self.active_doc().map(|d| d.pages.len()).unwrap_or(0);
+        let mut v: Vec<usize> = match self.print.scope.as_str() {
+            "current" => {
+                if total == 0 {
+                    Vec::new()
+                } else {
+                    vec![self.page.min(total - 1)]
+                }
+            }
+            "selected" => match self.active_doc() {
+                Some(doc) => {
+                    let sel = self.selection_of(&doc.id);
+                    doc.pages
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, p)| sel.iter().any(|s| s == &p.id))
+                        .map(|(i, _)| i)
+                        .collect()
+                }
+                None => Vec::new(),
+            },
+            "range" => crate::model::parse_range(&self.print.range, total),
+            _ => (0..total).collect(),
+        };
+        if v.is_empty() {
+            v = (0..total).collect();
+        }
+        if self.print.reverse {
+            v.reverse();
+        }
+        v
+    }
 
     pub fn active_doc(&self) -> Option<&DocState> {
         self.docs.get(self.active)

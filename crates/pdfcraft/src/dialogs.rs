@@ -59,6 +59,7 @@ pub fn render(app: &mut App, dialog: &Dialog) -> String {
         Dialog::Help => help(),
         Dialog::Shortcuts => shortcuts(),
         Dialog::Print => print(app),
+        Dialog::Numbering => numbering(app),
         Dialog::Merge => merge(app),
         Dialog::Url => url(app),
         Dialog::About => about(),
@@ -388,20 +389,407 @@ fn about() -> String {
     shell("O programie", "[620px]", body, ok_button("dlg:close", "Zamknij"))
 }
 
+fn print_section(title: &str, summary: &str, body: String) -> String {
+    format!(
+        "<section class=\"border-b border-[#ececec] px-5 py-3\">\
+         <div class=\"mb-2 flex items-baseline justify-between gap-2\"><h3 class=\"text-[13px] font-bold text-[#1c1c1c]\">{}</h3><span class=\"truncate text-[11.5px] text-[#777]\">{}</span></div>{}</section>",
+        esc(title),
+        esc(summary),
+        body
+    )
+}
+
+fn field(label: &str, control: String) -> String {
+    format!(
+        "<div class=\"mb-2\"><div class=\"mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[#888]\">{}</div>{}</div>",
+        esc(label),
+        control
+    )
+}
+
 fn print(app: &App) -> String {
-    let mut body = String::new();
-    body.push_str(&row(
-        "Zakres",
-        select(
-            "print:range",
-            &app.print_pages,
-            &[("all", "Wszystkie strony"), ("current", "Bieżąca strona")],
-            INPUT,
+    let total = app.active_doc().map(|d| d.pages.len()).unwrap_or(0);
+    let sel = app.selected_pages().len();
+    let idxs = app.print_indices();
+    let scope_summary = match app.print.scope.as_str() {
+        "current" => format!("Bieżąca strona ({})", app.page + 1),
+        "selected" => format!("Zaznaczone strony ({sel})"),
+        "range" => format!("Strony {}", if app.print.range.trim().is_empty() { "1-".to_string() } else { app.print.range.clone() }),
+        _ => format!("Wszystkie ({total})"),
+    };
+    let paper_label = match app.print.paper.as_str() {
+        "a4" => "A4",
+        "letter" => "Letter",
+        "legal" => "Legal",
+        _ => "Według rozmiaru strony",
+    };
+    let orient_label = match app.print.orient.as_str() {
+        "portrait" => "Pionowa",
+        "landscape" => "Pozioma",
+        _ => "Automatyczna",
+    };
+    let color_label = match app.print.color.as_str() {
+        "bw" => "Czarno-biały",
+        "gray" => "Skala szarości",
+        _ => "Kolor",
+    };
+    let fit_label = match app.print.fit.as_str() {
+        "actual" => "Rzeczywisty rozmiar (100%)",
+        "shrink" => "Zmniejsz zbyt duże strony",
+        "custom" => "Skala własna",
+        _ => "Dopasuj do obszaru drukowania",
+    };
+    let sides_label = if app.print.sides == "duplex" { "Dwustronnie (długa krawędź)" } else { "Jednostronnie" };
+
+    let mut settings = String::new();
+    settings.push_str(&print_section(
+        "Drukarka",
+        if app.print.printer.is_empty() { "Okno systemowe" } else { "Wybrana drukarka" },
+        format!(
+            "{}<div class=\"mt-1 text-[11.5px] leading-snug text-[#888]\">Lista drukarek jest dostępna w wersji EXE – tutaj drukarkę (lub „Zapisz jako PDF”) wybierzesz w oknie systemowym.</div>",
+            select(
+                "print:printer",
+                &app.print.printer,
+                &[("", "Wybierz w oknie drukowania systemu…"), ("pdf", "Zapisz jako PDF")],
+                &format!("{INPUT} w-full")
+            )
         ),
     ));
-    body.push_str("<div class=\"rounded-md bg-[#f4f8fe] px-3 py-2 text-[11.5px] leading-relaxed text-[#41556b]\">Drukowanie korzysta z okna druku przeglądarki: strony są rysowane wektorowo (SVG), więc wydruk jest ostry. W oknie druku wybierz „Zapisz jako PDF”, jeśli chcesz plik.</div>");
-    let footer = format!("{}{}", cancel_button(), ok_button("print:go", "Drukuj"));
-    shell("Drukuj", "[520px]", body, footer)
+    settings.push_str(&print_section(
+        "Kopie",
+        &format!("{} {}", app.print.copies.round() as i64, if app.print.copies > 1.0 { "kopie" } else { "kopia" }),
+        format!(
+            "{}{}",
+            field(
+                "Liczba kopii",
+                number_input("print:copies", app.print.copies, 1.0, 99.0, 1.0, &format!("{INPUT} w-24"))
+            ),
+            checkbox("print:collate", app.print.collate, "Sortuj kopie (1,2,3 … 1,2,3)", "flex items-center gap-2 text-[12.5px]")
+        ),
+    ));
+    settings.push_str(&print_section(
+        "Strony do druku",
+        &scope_summary,
+        format!(
+            "{}{}{}",
+            field(
+                "Zakres",
+                select(
+                    "print:scope",
+                    &app.print.scope,
+                    &[
+                        ("all", "Wszystkie strony"),
+                        ("current", "Bieżąca strona"),
+                        ("selected", "Zaznaczone strony"),
+                        ("range", "Zakres stron"),
+                    ],
+                    &format!("{INPUT} w-full")
+                )
+            ),
+            field(
+                "Wpisz zakres (np. 1-3, 5, 8-)",
+                text_input("print:range", &app.print.range, &format!("{INPUT} w-full"))
+            ),
+            checkbox("print:reverse", app.print.reverse, "Od ostatniej strony", "flex items-center gap-2 text-[12.5px]")
+        ),
+    ));
+    settings.push_str(&print_section(
+        "Papier i orientacja",
+        &format!("{paper_label} · {orient_label}"),
+        format!(
+            "{}{}{}",
+            field(
+                "Rozmiar papieru",
+                select(
+                    "print:paper",
+                    &app.print.paper,
+                    &[
+                        ("auto", "Według rozmiaru strony"),
+                        ("a4", "A4 (210 × 297 mm)"),
+                        ("letter", "Letter (216 × 279 mm)"),
+                        ("legal", "Legal (216 × 356 mm)"),
+                    ],
+                    &format!("{INPUT} w-full")
+                )
+            ),
+            field(
+                "Orientacja",
+                select(
+                    "print:orient",
+                    &app.print.orient,
+                    &[("auto", "Automatyczna"), ("portrait", "Pionowa"), ("landscape", "Pozioma")],
+                    &format!("{INPUT} w-full")
+                )
+            ),
+            field(
+                "Drukowanie stron",
+                select(
+                    "print:sides",
+                    &app.print.sides,
+                    &[("simplex", "Jednostronnie"), ("duplex", "Dwustronnie (długa krawędź)")],
+                    &format!("{INPUT} w-full")
+                )
+            )
+        ),
+    ));
+    settings.push_str(&print_section(
+        "Skala",
+        &fit_label,
+        format!(
+            "{}{}",
+            field(
+                "Dopasowanie",
+                select(
+                    "print:fit",
+                    &app.print.fit,
+                    &[
+                        ("fit", "Dopasuj do obszaru drukowania"),
+                        ("shrink", "Zmniejsz zbyt duże strony"),
+                        ("actual", "Rzeczywisty rozmiar (100%)"),
+                        ("custom", "Skala własna"),
+                    ],
+                    &format!("{INPUT} w-full")
+                )
+            ),
+            field(
+                "Skala (%)",
+                number_input("print:scale", app.print.scale, 10.0, 400.0, 5.0, &format!("{INPUT} w-24"))
+            )
+        ),
+    ));
+    settings.push_str(&print_section(
+        "Kolor i znaczniki",
+        &format!("{color_label} · {sides_label}"),
+        format!(
+            "{}{}",
+            field(
+                "Kolor",
+                select(
+                    "print:color",
+                    &app.print.color,
+                    &[("color", "Kolor"), ("gray", "Skala szarości"), ("bw", "Czarno-biały")],
+                    &format!("{INPUT} w-full")
+                )
+            ),
+            field(
+                "Znaczniki i komentarze",
+                select(
+                    "print:markup",
+                    &app.print.markup,
+                    &[
+                        ("print", "Jak w pliku (flagi wydruku)"),
+                        ("all", "Wszystko jak na ekranie"),
+                        ("document", "Sam dokument (bez adnotacji)"),
+                    ],
+                    &format!("{INPUT} w-full")
+                )
+            )
+        ),
+    ));
+
+    // ---- podgląd
+    let mut preview = String::new();
+    preview.push_str("<div class=\"flex min-h-0 min-w-0 flex-1 flex-col bg-[#f2f2f2] p-5\">");
+    preview.push_str(&format!(
+        "<div class=\"mb-2 flex items-baseline justify-between text-[12.5px] text-[#444]\"><span>Podgląd: <b class=\"text-[#111]\">{}</b> {}</span><span class=\"text-[#666]\">{} str.</span></div>",
+        idxs.len(),
+        if idxs.len() == 1 { "strona" } else { "stron" },
+        idxs.len()
+    ));
+    preview.push_str("<div class=\"pc-scroll flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto rounded-lg border border-[#dcdcdc] bg-[#e9e9e9] p-4\">");
+    if let Some(doc) = app.active_doc() {
+        for idx in idxs.iter().take(12) {
+            if let Some(page) = doc.pages.get(*idx) {
+                let key = app.page_svg_key(page).unwrap_or_default();
+                let filter = match app.print.color.as_str() {
+                    "gray" => "filter:grayscale(1)",
+                    "bw" => "filter:grayscale(1) contrast(1.6)",
+                    _ => "",
+                };
+                preview.push_str(&format!(
+                    "<div class=\"w-full max-w-[300px]\"><div class=\"mb-1 text-[11px] text-[#666]\">Strona {} z {}</div><div class=\"overflow-hidden rounded-sm border border-[#c9c9c9] bg-white shadow-[0_1px_4px_rgba(0,0,0,0.25)]\">",
+                    idx + 1,
+                    total
+                ));
+                if key.is_empty() {
+                    preview.push_str("<div class=\"flex h-[180px] items-center justify-center text-[11px] text-[#999]\">Pusta strona</div>");
+                } else {
+                    preview.push_str(&format!(
+                        "<img data-svg=\"{key}\" alt=\"Strona {}\" style=\"width:100%;display:block;{}\" />",
+                        idx + 1,
+                        filter
+                    ));
+                }
+                preview.push_str("</div></div>");
+            }
+        }
+        if idxs.len() > 12 {
+            preview.push_str(&format!("<div class=\"text-[11.5px] text-[#777]\">… i {} więcej stron</div>", idxs.len() - 12));
+        }
+    }
+    preview.push_str("</div>");
+    preview.push_str("<p class=\"mt-2 text-[11.5px] leading-snug text-[#888]\">Wydruk zawiera Twoje zmiany: kolejność i obrót stron, edytowany tekst, nagłówek, stopkę i numerację. W oknie drukarki wybierz drukarkę lub „Zapisz jako PDF”.</p>");
+    preview.push_str("</div>");
+
+    let footer = format!(
+        "<div class=\"mr-auto flex items-center gap-2 text-[11.5px] text-[#777]\">{} stron w wydruku</div>{}<button data-cmd=\"print:pdf\" class=\"h-8 rounded-md border border-[#c9c9c9] bg-white px-4 text-[12.5px] text-[#333] hover:bg-[#f2f2f2]\">Zapisz jako PDF</button>{}",
+        idxs.len(),
+        cancel_button(),
+        ok_button("print:go", "Drukuj")
+    );
+
+    let body = format!(
+        "<div class=\"flex min-h-[440px] items-stretch\"><div class=\"pc-scroll w-[400px] shrink-0 overflow-y-auto border-r border-[#e3e3e3]\">{settings}</div>{preview}</div>"
+    );
+    shell("Drukowanie", "[980px]", body, footer)
+}
+
+fn numbering(app: &mut App) -> String {
+    let total = app.active_doc().map(|d| d.pages.len()).unwrap_or(0);
+    if app.num_sel.len() != total {
+        app.num_sel = vec![true; total];
+    }
+    let mut left = String::new();
+    left.push_str(&print_section(
+        "Format numeru",
+        &app.num.fmt,
+        {
+            let mut buttons = String::from("<div class=\"mb-2 flex flex-wrap gap-1.5\">");
+            for (_, label, tpl) in NUMBER_FORMATS {
+                let active = app.num.fmt == tpl;
+                buttons.push_str(&format!(
+                    "<button data-cmd=\"num:tpl:{}\" class=\"rounded-md border px-2 py-1 text-[11.5px] {} \">{}</button>",
+                    esc(tpl),
+                    if active { "border-[#1473e6] bg-[#e6f0fd] font-semibold text-[#0b4fa8]" } else { "border-[#d6d6d6] bg-white text-[#333] hover:border-[#1473e6] hover:bg-[#f4f8fe]" },
+                    esc(label)
+                ));
+            }
+            buttons.push_str("</div>");
+            buttons
+        },
+    ));
+    left.push_str(&print_section(
+        "Pozycja",
+        match app.num.zone.as_str() {
+            "header-l" => "Góra, lewo",
+            "header-c" => "Góra, środek",
+            "header-r" => "Góra, prawo",
+            "footer-l" => "Dół, lewo",
+            "footer-r" => "Dół, prawo",
+            _ => "Dół, środek",
+        },
+        {
+            let mut grid = String::from("<div class=\"inline-grid grid-cols-3 gap-1\">");
+            for zone in ["header-l", "header-c", "header-r", "footer-l", "footer-c", "footer-r"] {
+                let active = app.num.zone == zone;
+                grid.push_str(&format!(
+                    "<button data-cmd=\"num:zone:{zone}\" title=\"{}\" class=\"h-8 w-12 rounded-md border text-[11px] {} \">{}</button>",
+                    zone.replace('-', " "),
+                    if active { "border-[#1473e6] bg-[#e6f0fd] font-semibold text-[#0b4fa8]" } else { "border-[#d6d6d6] bg-white text-[#666] hover:border-[#1473e6]" },
+                    if zone.starts_with("header") { "góra" } else { "dół" }
+                ));
+            }
+            grid.push_str("</div>");
+            grid
+        },
+    ));
+    left.push_str(&print_section(
+        "Styl numeru",
+        if app.num.style == "arabic" { "1, 2, 3" } else if app.num.style == "alpha" { "a, b, c" } else if app.num.style == "ALPHA" { "A, B, C" } else if app.num.style == "ROMAN" { "I, II, III" } else { "i, ii, iii" },
+        {
+            let mut out = String::from("<div class=\"flex flex-wrap gap-1.5\">");
+            for (id, label) in [("arabic", "1, 2, 3"), ("roman", "i, ii, iii"), ("ROMAN", "I, II, III"), ("alpha", "a, b, c"), ("ALPHA", "A, B, C")] {
+                let active = app.num.style == id;
+                out.push_str(&format!(
+                    "<button data-cmd=\"num:style:{id}\" class=\"rounded-md border px-2 py-1 text-[11.5px] {} \">{}</button>",
+                    if active { "border-[#1473e6] bg-[#e6f0fd] font-semibold text-[#0b4fa8]" } else { "border-[#d6d6d6] bg-white text-[#333] hover:border-[#1473e6]" },
+                    esc(label)
+                ));
+            }
+            out.push_str("</div>");
+            out
+        },
+    ));
+    left.push_str(&print_section(
+        "Wygląd",
+        &format!("{} pt · {}", trim_num(app.num.size), app.num.color),
+        format!(
+            "{}{}{}",
+            field("Zacznij od numeru", number_input("num:start", app.num.start, 0.0, 9999.0, 1.0, &format!("{INPUT} w-24"))),
+            field("Rozmiar (pt)", number_input("num:size", app.num.size, 4.0, 72.0, 1.0, &format!("{INPUT} w-24"))),
+            checkbox("num:bold", app.num.bold, "Pogrubienie", "flex items-center gap-2 text-[12.5px]")
+        ),
+    ));
+    let scope_summary: String = match app.num.scope.as_str() {
+        "range" => format!(
+            "Strony {}",
+            if app.num.range.trim().is_empty() { "1-".to_string() } else { app.num.range.clone() }
+        ),
+        "selected" => "Zaznaczone na liście".to_string(),
+        _ => format!("Wszystkie ({total})"),
+    };
+    left.push_str(&print_section(
+        "Zakres",
+        &scope_summary,
+        format!(
+            "{}{}",
+            field(
+                "Stosuj do",
+                select(
+                    "num:scope-picker",
+                    &app.num.scope,
+                    &[("all", "Wszystkich stron"), ("selected", "Zaznaczonych stron"), ("range", "Zakresu stron")],
+                    &format!("{INPUT} w-full")
+                )
+            ),
+            field("Zakres (np. 1-3, 5)", text_input("num:range", &app.num.range, &format!("{INPUT} w-full")))
+        ),
+    ));
+
+    // lista stron z numerami
+    let mut pages = String::new();
+    pages.push_str("<div class=\"flex min-h-0 min-w-0 flex-1 flex-col bg-[#f2f2f2] p-5\">");
+    pages.push_str(&format!(
+        "<div class=\"mb-2 flex items-center justify-between text-[12.5px] text-[#444]\"><span>Strony z numeracją: <b>{}</b> z {total}</span><span class=\"flex gap-1\"><button data-cmd=\"num:sel-all\" class=\"rounded border border-[#c9c9c9] bg-white px-2 py-1 text-[11.5px] hover:bg-[#f3f3f3]\">Zaznacz wszystkie</button><button data-cmd=\"num:sel-none\" class=\"rounded border border-[#c9c9c9] bg-white px-2 py-1 text-[11.5px] hover:bg-[#f3f3f3]\">Odznacz</button></span></div>",
+        app.num_sel.iter().filter(|v| **v).count()
+    ));
+    pages.push_str("<div class=\"pc-scroll flex min-h-0 flex-1 flex-wrap content-start gap-3 overflow-y-auto rounded-lg border border-[#dcdcdc] bg-[#e9e9e9] p-4\">");
+    if let Some(doc) = app.active_doc() {
+        for idx in 0..total {
+            let on = *app.num_sel.get(idx).unwrap_or(&false);
+            let key = doc.pages.get(idx).and_then(|p| app.page_svg_key(p)).unwrap_or_default();
+            pages.push_str(&format!(
+                "<button data-cmd=\"num:sel:{idx}\" title=\"Strona {}\" class=\"flex flex-col items-center gap-1 rounded-md p-1 transition-colors {}\">",
+                idx + 1,
+                if on { "bg-[#d6e6fb] ring-2 ring-[#1473e6]" } else { "hover:bg-black/[0.045]" }
+            ));
+            pages.push_str("<span class=\"flex h-[92px] w-[68px] items-center justify-center overflow-hidden rounded-sm border border-[#cfcfcf] bg-white shadow-sm\">");
+            if key.is_empty() {
+                pages.push_str("<span class=\"text-[10px] text-[#999]\">pusta</span>");
+            } else {
+                pages.push_str(&format!("<img data-svg=\"{key}\" alt=\"Strona {}\" class=\"h-full w-full object-contain\" />", idx + 1));
+            }
+            pages.push_str("</span>");
+            pages.push_str(&format!(
+                "<span class=\"flex h-[18px] min-w-[22px] items-center justify-center rounded-full px-1 text-[11px] font-semibold tabular-nums {}\">{}</span>",
+                if on { "bg-[#1473e6] text-white" } else { "text-[#555]" },
+                idx + 1
+            ));
+            pages.push_str("</button>");
+        }
+    }
+    pages.push_str("</div>");
+    pages.push_str("<p class=\"mt-2 text-[11.5px] leading-snug text-[#888]\">Numeracja jest częścią nagłówka i stopki – zobaczysz ją na stronach, na wydruku i w zapisanym PDF.</p></div>");
+
+    let footer = format!(
+        "<button data-cmd=\"num:clear\" class=\"mr-auto h-8 rounded-md border border-[#c9c9c9] bg-white px-3 text-[12.5px] text-[#a03a2b] hover:bg-[#fdecec]\">Usuń numerację</button>{}<button data-cmd=\"dlg:hf\" class=\"h-8 rounded-md border border-[#c9c9c9] bg-white px-3 text-[12.5px] text-[#333] hover:bg-[#f2f2f2]\">Więcej opcji…</button>{}",
+        cancel_button(),
+        ok_button("num:apply", "Zastosuj")
+    );
+    let body = format!(
+        "<div class=\"flex min-h-[440px] items-stretch\"><div class=\"pc-scroll w-[360px] shrink-0 overflow-y-auto border-r border-[#e3e3e3]\">{left}</div>{pages}</div>"
+    );
+    shell("Numeracja stron", "[980px]", body, footer)
 }
 
 fn merge(app: &mut App) -> String {

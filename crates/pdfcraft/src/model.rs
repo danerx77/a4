@@ -112,3 +112,29 @@ pub fn plural_pages(n: usize) -> &'static str {
         "stron"
     }
 }
+
+/// Zakresy stron jak w oknach druku: `1-3, 5, 8-` (1-based) → indeksy 0-based.
+pub fn parse_range(text: &str, total: usize) -> Vec<usize> {
+    let mut out: Vec<usize> = Vec::new();
+    let normalised = text.replace('\u{2013}', "-").replace('\u{2014}', "-");
+    for part in normalised.split([',', ';']) {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        if let Some((a, b)) = part.split_once('-') {
+            let start = a.trim().parse::<usize>().unwrap_or(1).max(1);
+            let end = b.trim().parse::<usize>().unwrap_or(total).max(start);
+            for n in start..=end.min(total) {
+                out.push(n - 1);
+            }
+        } else if let Ok(n) = part.parse::<usize>() {
+            if n >= 1 && n <= total {
+                out.push(n - 1);
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}

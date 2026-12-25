@@ -94,7 +94,8 @@ pub fn menus(app: &App) -> Vec<(&'static str, Vec<MenuItem>)> {
         MenuItem { label: "Nowy plik z zaznaczonych stron", hint: "", cmd: "extract", disabled: sel == 0, header: false },
         MenuItem { label: "Połącz pliki…", hint: "", cmd: "dlg:merge", disabled: !has, header: false },
         header("Numeracja"),
-        MenuItem { label: "Nagłówek i stopka…", hint: "", cmd: "dlg:hf", disabled: !has, header: false },
+        MenuItem { label: "Numeracja stron… (numer na każdej stronie)", hint: "", cmd: "dlg:numbering", disabled: !has, header: false },
+        MenuItem { label: "Nagłówek i stopka…", hint: "Ctrl+Alt+H", cmd: "dlg:hf", disabled: !has, header: false },
         MenuItem { label: "Znak wodny…", hint: "", cmd: "dlg:wm", disabled: !has, header: false },
     ];
     let widok = vec![
@@ -114,6 +115,7 @@ pub fn menus(app: &App) -> Vec<(&'static str, Vec<MenuItem>)> {
         MenuItem { label: "Wyciągnij zaznaczone strony", hint: "", cmd: "extract", disabled: sel == 0, header: false },
         MenuItem { label: "Nagłówek i stopka…", hint: "", cmd: "dlg:hf", disabled: !has, header: false },
         MenuItem { label: "Znak wodny…", hint: "", cmd: "dlg:wm", disabled: !has, header: false },
+        MenuItem { label: "Numeracja stron… (numer na każdej stronie)", hint: "", cmd: "dlg:numbering", disabled: !has, header: false },
         MenuItem { label: "Zabezpiecz hasłem…", hint: "", cmd: "dlg:secure", disabled: !has, header: false },
         MenuItem { label: "Drukuj…", hint: "", cmd: "dlg:print", disabled: !has, header: false },
     ];
@@ -398,6 +400,7 @@ fn toolstrip(app: &App) -> String {
     out.push_str(&tbtn("MessageSquarePlus", Some("Komentarz"), "Dodaj komentarz", "tool:comment", !has_doc, app.comment_tool, true));
     out.push_str(&tbtn("PenTool", Some("Edytuj PDF"), "Edytuj tekst i obrazy w PDF", "tool:text", !has_doc, app.text_tool, true));
     out.push_str(&tbtn("Hash", Some("Nagłówek i stopka"), "Nagłówek i stopka (numeracja stron)", "dlg:hf", !has_doc, false, false));
+    out.push_str(&tbtn("ListOrdered", Some("Numeracja"), "Numeracja stron – numer na każdej stronie", "dlg:numbering", !has_doc, false, false));
     out.push_str(&tbtn("Printer", Some("Drukuj"), "Drukuj (Ctrl+P)", "dlg:print", !has_doc, false, false));
     out.push_str(&format!(
         "<button data-cmd=\"save\"{dis} title=\"Zapisz (Ctrl+S)\" class=\"ml-1 flex h-8 items-center gap-1.5 rounded-full bg-[#1473e6] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0d66d0] disabled:cursor-not-allowed disabled:bg-[#b9cfe9]\">{} Zapisz</button></div>",
@@ -551,6 +554,7 @@ fn organize(app: &mut App) -> String {
     let page_count = doc.pages.len();
     let doc_id = doc.id.clone();
     let doc_hf = doc.hf.clone();
+    let doc_state = doc.clone();
     let pages = doc.pages.clone();
     let sel = app.selection_of(&doc_id);
     let mut src_names: Vec<(String, usize)> = Vec::new();
@@ -653,6 +657,15 @@ fn organize(app: &mut App) -> String {
             ));
         }
         out.push_str("</div></div>");
+        let card_scale = dw / page.w.max(0.001);
+        let card_scale = dw / page.w.max(0.001);
+        out.push_str(&format!(
+            "<div class=\"pointer-events-none absolute left-0 top-0 overflow-hidden\" style=\"width:{:.1}px;height:{:.1}px\">{}{}</div>",
+            dw,
+            dw * page.h / page.w.max(0.001),
+            wm_overlay(&doc_state, idx, Some(card_scale)),
+            hf_overlay(&doc_state, idx, Some(card_scale))
+        ));
         out.push_str("<div class=\"mt-1.5 flex items-center gap-1.5\">");
         if multi_src {
             out.push_str(&format!(
@@ -741,6 +754,7 @@ fn viewer(app: &mut App) -> String {
     let mut out = String::new();
     let page_index = app.page;
     let Some(doc) = app.active_doc() else { return home(app) };
+    let doc_state = doc.clone();
     let pages = doc.pages.clone();
     let page_count = pages.len();
     let Some(page) = pages.get(page_index).cloned() else {
@@ -884,6 +898,8 @@ fn viewer(app: &mut App) -> String {
             page_index + 1
         ));
     }
+    out.push_str(&wm_overlay(&doc_state, page_index, Some(zoom)));
+    out.push_str(&hf_overlay(&doc_state, page_index, Some(zoom)));
     // text boxes
     for text in &page.texts {
         let style = pdfcore::build::resolve_style(text);
@@ -1070,19 +1086,138 @@ fn comments_panel(app: &mut App, page: &PageItem, _doc_id: &str) -> String {
     out
 }
 
+/// Znak wodny naniesiony na podgląd strony (`wm_applies` + rysowanie jak w `build.rs`).
+fn wm_overlay(doc: &crate::model::DocState, pos: usize, scale: Option<f64>) -> String {
+    let Some(wm) = &doc.wm else { return String::new() };
+    if !wm.enabled || wm.text.trim().is_empty() {
+        return String::new();
+    }
+    let total = doc.pages.len();
+    let page = pos + 1;
+    let from = if wm.range_from > 0 { wm.range_from } else { 1 };
+    let to = if wm.range_to > 0 { wm.range_to.min(total) } else { total };
+    if page < from || page > to {
+        return String::new();
+    }
+    let size = match scale {
+        Some(k) => format!("{:.1}px", wm.size * k),
+        None => format!("{:.1}pt", wm.size),
+    };
+    let style = if wm.italic { "italic" } else { "normal" };
+    let weight = if wm.bold { "700" } else { "400" };
+    format!(
+        "<div style=\"position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden\"><span style=\"font-family:Arial,Helvetica,sans-serif;font-size:{size};color:{color};opacity:{op};font-style:{style};font-weight:{weight};transform:rotate({angle}deg);white-space:pre\">{text}</span></div>",
+        color = esc(&wm.color),
+        op = wm.opacity.clamp(0.02, 1.0),
+        angle = -wm.angle,
+        text = esc(&wm.text)
+    )
+}
+
+/// Nagłówek, stopka i numeracja naniesione na podgląd strony – `stamps_for` z `pdfcore`.
+/// `scale` = piksele na punkt (podgląd), `None` = jednostki druku (pt/mm).
+fn hf_overlay(doc: &crate::model::DocState, pos: usize, scale: Option<f64>) -> String {
+    use pdfcore::spec::{Align, Zone};
+    let spec = doc.to_spec();
+    let stamps = pdfcore::stamp::stamps_for(&doc.hf, &spec, pos, crate::clock());
+    if stamps.is_empty() {
+        return String::new();
+    }
+    const CM: f64 = 28.346_456_7;
+    let px = |pt: f64| match scale {
+        Some(k) => format!("{:.1}px", pt * k),
+        None => format!("{pt:.1}pt"),
+    };
+    let span = |v: f64| match scale {
+        Some(k) => format!("{:.1}px", v * k),
+        None => format!("{:.1}mm", v / CM * 10.0),
+    };
+    let mut out = String::new();
+    for item in stamps {
+        let size = item.size.unwrap_or(doc.hf.size);
+        let color = item.color.clone().unwrap_or_else(|| doc.hf.color.clone());
+        let margin_v = item.margin_v.unwrap_or(match item.zone {
+            Zone::Header => doc.hf.margin_top,
+            Zone::Footer => doc.hf.margin_bottom,
+        });
+        let margin_h = item.margin_h.unwrap_or(doc.hf.margin_left);
+        let italic = if item.bold.unwrap_or(doc.hf.bold) { "font-weight:700;" } else { "" };
+        let underline = if item.underline.unwrap_or(doc.hf.underline) { "text-decoration:underline;" } else { "" };
+        let opacity = item.opacity.unwrap_or(doc.hf.opacity);
+        let edge = match item.zone {
+            Zone::Header => format!("top:{}", span(margin_v * CM * 0.35)),
+            Zone::Footer => format!("bottom:{}", span(margin_v * CM * 0.35)),
+        };
+        let align = match item.align {
+            Align::Left => "left",
+            Align::Center => "center",
+            Align::Right => "right",
+        };
+        out.push_str(&format!(
+            "<div style=\"position:absolute;left:0;right:0;{edge};text-align:{align};padding-left:{padl};padding-right:{padr};pointer-events:none\"><span style=\"font-family:Arial,Helvetica,sans-serif;font-size:{fs};color:{color};{italic}{underline}opacity:{opacity:.2};white-space:pre\">{text}</span></div>",
+            padl = span(margin_h * CM * 0.35),
+            padr = span(margin_h * CM * 0.35),
+            fs = px(size),
+            text = esc(&item.text)
+        ));
+    }
+    out
+}
+
 fn print_area(app: &App) -> String {
     let mut out = String::from("<div id=\"print-root\" class=\"hidden\">");
     let Some(doc) = app.active_doc() else { return out + "</div>" };
-    for (idx, page) in doc.pages.iter().enumerate() {
+    // papier i orientacja
+    let size = match (app.print.paper.as_str(), app.print.orient.as_str()) {
+        ("auto", "auto") => String::new(),
+        ("a4", "landscape") => "A4 landscape".to_string(),
+        ("a4", _) => "A4 portrait".to_string(),
+        ("letter", "landscape") => "Letter landscape".to_string(),
+        ("letter", _) => "Letter portrait".to_string(),
+        ("legal", "landscape") => "Legal landscape".to_string(),
+        ("legal", _) => "Legal portrait".to_string(),
+        (_, "landscape") => "A4 landscape".to_string(),
+        (_, "portrait") => "A4 portrait".to_string(),
+        _ => String::new(),
+    };
+    if !size.is_empty() {
+        out.push_str(&format!("<style>@page{{size:{size};margin:0}}</style>"));
+    }
+    let filter = match app.print.color.as_str() {
+        "gray" => "filter:grayscale(1);",
+        "bw" => "filter:grayscale(1) contrast(1.6);",
+        _ => "",
+    };
+    let width = match app.print.fit.as_str() {
+        "actual" => "100%".to_string(),
+        "shrink" => "100%".to_string(),
+        "custom" => format!("{:.0}%", app.print.scale.clamp(10.0, 400.0)),
+        _ => "100%".to_string(),
+    };
+    for idx in app.print_indices() {
+        let Some(page) = doc.pages.get(idx) else { continue };
         let key = app.page_svg_key(page);
-        out.push_str("<div class=\"print-page\">");
+        let rotate = if app.print.orient == "landscape" && app.print.paper != "auto" {
+            "transform:rotate(90deg);transform-origin:top left;"
+        } else {
+            ""
+        };
+        out.push_str(&format!(
+            "<div class=\"print-page\" style=\"margin:0 auto;{rotate}\">"
+        ));
+        out.push_str(&format!(
+            "<div style=\"position:relative;width:{width};margin:0 auto\">"
+        ));
         match key {
             Some(key) => out.push_str(&format!(
-                "<img data-svg=\"{key}\" alt=\"Strona {}\" style=\"width:100%;display:block\" />",
+                "<img data-svg=\"{key}\" alt=\"Strona {}\" style=\"width:100%;display:block;{filter}\" />",
                 idx + 1
             )),
             None => out.push_str("<div>Pusta strona</div>"),
         }
+        out.push_str(&wm_overlay(doc, idx, None));
+        out.push_str(&hf_overlay(doc, idx, None));
+        out.push_str("</div>");
         out.push_str("</div>");
     }
     out + "</div>"

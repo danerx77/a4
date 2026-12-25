@@ -1756,3 +1756,22 @@ pub fn write_outline(b: &mut Builder, entries: &[OutlineEntry]) {
     });
     let _ = items;
 }
+
+#[cfg(test)]
+mod hf_tests {
+    use super::*;
+
+    #[test]
+    fn numeracja_trafia_do_pdf() {
+        let mut spec = crate::spec::DocSpec::new("test.pdf");
+        for i in 0..3 {
+            spec.pages.push(crate::spec::PageItem::blank(&format!("p{i}"), 595.0, 842.0));
+        }
+        spec.hf.enabled = true;
+        spec.hf.footer.c = "Strona <<1>> z <<N>>".into();
+        let out = build_pdf(&spec, &std::collections::HashMap::new(), None, 0).unwrap();
+        let text = String::from_utf8_lossy(&out.bytes).to_string();
+        let hex = "5374726F6E61";
+        assert!(text.to_uppercase().contains(hex), "brak numeracji w PDF ({} bajtów)", out.bytes.len());
+    }
+}

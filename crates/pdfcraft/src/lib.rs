@@ -409,12 +409,30 @@ fn exec(app: &mut App, cmd: &str) -> bool {
                 app.save_active(Some(name), enc);
             }
         }
-        "print" => {
-            if rest == "go" {
+        "print" => match rest {
+            "go" => {
+                let count = app.print_indices().len();
                 app.dialog = None;
-                js::print();
+                if count == 0 {
+                    app.notify("Brak stron do wydruku – sprawdź zakres stron");
+                } else if app.print.copies > 1.0 {
+                    app.notify(format!(
+                        "Wydruk {count} str. — w oknie drukarki ustaw {} kopii",
+                        app.print.copies.round() as i64
+                    ));
+                    js::print();
+                } else {
+                    js::print();
+                }
             }
-        }
+            "pdf" => {
+                let name = app.active_doc().map(|d| d.name.clone()).unwrap_or_else(|| "dokument.pdf".into());
+                app.save_active(Some(name), None);
+                app.dialog = None;
+            }
+            _ => {}
+        },
+        "num" => num_cmd(app, rest),
         "merge" => {
             if rest == "ok" {
                 merge_docs(app);
@@ -673,6 +691,15 @@ fn dialog_cmd(app: &mut App, rest: &str) {
                 app.menu = None;
             }
         }
+        "numbering" => {
+            if app.has_doc() {
+                let total = app.active_doc().map(|d| d.pages.len()).unwrap_or(0);
+                app.num_sel = vec![true; total];
+                app.dialog = Some(Dialog::Numbering);
+                app.menu = None;
+                app.tools_open = false;
+            }
+        }
         "merge" => {
             app.merge_selected = vec![true; app.docs.len()];
             app.dialog = Some(Dialog::Merge);
@@ -683,6 +710,97 @@ fn dialog_cmd(app: &mut App, rest: &str) {
             app.menu = None;
         }
         _ => {}
+    }
+}
+
+fn num_cmd(app: &mut App, rest: &str) {
+    match rest {
+        "apply" => {
+            let draft = app.num.clone();
+            let sel = app.num_sel.clone();
+            let total = app.active_doc().map(|d| d.pages.len()).unwrap_or(0);
+            let mut keep: Vec<bool> = sel.iter().copied().collect();
+            keep.resize(total, true);
+            if draft.scope == "range" {
+                let idxs = crate::model::parse_range(&draft.range, total);
+                keep = (0..total).map(|i| idxs.contains(&i)).collect();
+            }
+            if !keep.iter().any(|k| *k) {
+                app.notify("Zaznacz strony, na których ma być numeracja");
+                return;
+            }
+            app.checkpoint("numeracja stron");
+            let (from, to) = keep
+                .iter()
+                .enumerate()
+                .filter(|(_, k)| **k)
+                .fold((usize::MAX, 0usize), |(a, b), (i, _)| (a.min(i + 1), b.max(i + 1)));
+            let style = pdfcore::spec::NumStyle::from_id(&draft.style);
+            if let Some(doc) = app.active_doc_mut() {
+                let hf = &mut doc.hf;
+                hf.enabled = true;
+                hf.num_style = style;
+                hf.start = draft.start.round() as i64;
+                hf.size = draft.size;
+                hf.color = draft.color.clone();
+                hf.bold = draft.bold;
+                hf.range_from = from;
+                hf.range_to = to;
+                hf.page_rules.clear();
+                for (i, on) in keep.iter().enumerate() {
+                    if !*on {
+                        let rule = hf.page_rules.entry(i).or_default();
+                        rule.hide = true;
+                    }
+                }
+                let zone = draft.zone.as_str();
+                let slot = if zone.ends_with("-l") { 0 } else if zone.ends_with("-r") { 2 } else { 1 };
+                let line = if zone.starts_with("header") { &mut hf.header } else { &mut hf.footer };
+                let f = draft.fmt.clone();
+                match slot {
+                    0 => line.l = f,
+                    2 => line.r = f,
+                    _ => line.c = f,
+                }
+                doc.dirty = true;
+            }
+            app.dialog = None;
+            app.notify("Numeracja stron ustawiona – widoczna na stronach i na wydruku");
+        }
+        _ => {
+            if let Some(zone) = rest.strip_prefix("zone:") {
+                app.num.zone = zone.to_string();
+            } else if let Some(style) = rest.strip_prefix("style:") {
+                app.num.style = style.to_string();
+            } else if let Some(tpl) = rest.strip_prefix("tpl:") {
+                app.num.fmt = tpl.to_string();
+            } else if let Some(scope) = rest.strip_prefix("scope:") {
+                app.num.scope = scope.to_string();
+            } else if rest == "sel-all" {
+                for v in app.num_sel.iter_mut() {
+                    *v = true;
+                }
+            } else if rest == "sel-none" {
+                for v in app.num_sel.iter_mut() {
+                    *v = false;
+                }
+            } else if let Some(idx) = rest.strip_prefix("sel:").and_then(|v| num::<usize>(v)) {
+                if idx < app.num_sel.len() {
+                    app.num_sel[idx] = !app.num_sel[idx];
+                }
+            } else if rest == "clear" {
+                app.checkpoint("usunięcie numeracji");
+                if let Some(doc) = app.active_doc_mut() {
+                    doc.hf.footer = pdfcore::spec::HFLine::default();
+                    doc.hf.header = pdfcore::spec::HFLine::default();
+                    doc.hf.enabled = false;
+                    doc.hf.page_rules.clear();
+                    doc.dirty = true;
+                }
+                app.dialog = None;
+                app.notify("Usunięto nagłówek, stopkę i numerację");
+            }
+        }
     }
 }
 
@@ -709,7 +827,10 @@ fn hf_cmd(app: &mut App, rest: &str) {
 fn wm_cmd(app: &mut App, rest: &str) {
     match rest {
         "apply" => {
-            let draft = app.wm_draft.clone().unwrap_or_default();
+            let mut draft = app.wm_draft.clone().unwrap_or_default();
+            if !draft.text.trim().is_empty() {
+                draft.enabled = true;
+            }
             app.checkpoint("znak wodny");
             if let Some(doc) = app.active_doc_mut() {
                 doc.wm = Some(draft);
@@ -839,11 +960,50 @@ fn apply_bind(app: &mut App, key: &str, val: &str) {
             Some("theme") => app.prefs.theme = val.to_string(),
             _ => {}
         },
-        "print" => {
-            if parts.get(1) == Some(&"range") {
-                app.print_pages = val.to_string();
+        "print" => match parts.get(1).copied() {
+            Some("range") => app.print.range = val.to_string(),
+            Some("scope") => app.print.scope = val.to_string(),
+            Some("copies") => {
+                if let Some(v) = num::<f64>(val) {
+                    app.print.copies = v.clamp(1.0, 99.0);
+                }
             }
-        }
+            Some("collate") => app.print.collate = truthy(val),
+            Some("reverse") => app.print.reverse = truthy(val),
+            Some("sides") => app.print.sides = val.to_string(),
+            Some("paper") => app.print.paper = val.to_string(),
+            Some("orient") => app.print.orient = val.to_string(),
+            Some("fit") => app.print.fit = val.to_string(),
+            Some("scale") => {
+                if let Some(v) = num::<f64>(val) {
+                    app.print.scale = v.clamp(10.0, 400.0);
+                    if app.print.fit == "fit" {
+                        app.print.fit = "custom".into();
+                    }
+                }
+            }
+            Some("color") => app.print.color = val.to_string(),
+            Some("markup") => app.print.markup = val.to_string(),
+            Some("printer") => app.print.printer = val.to_string(),
+            _ => {}
+        },
+        "num" => match parts.get(1).copied() {
+            Some("range") => app.num.range = val.to_string(),
+            Some("scope-picker") => app.num.scope = val.to_string(),
+            Some("start") => {
+                if let Some(v) = num::<f64>(val) {
+                    app.num.start = v.clamp(0.0, 100000.0);
+                }
+            }
+            Some("size") => {
+                if let Some(v) = num::<f64>(val) {
+                    app.num.size = v.clamp(4.0, 72.0);
+                }
+            }
+            Some("color") => app.num.color = val.to_string(),
+            Some("bold") => app.num.bold = truthy(val),
+            _ => {}
+        },
         "merge" => {
             if let Some(idx) = parts.get(1).and_then(|v| num::<usize>(v)) {
                 if app.merge_selected.len() <= idx {
