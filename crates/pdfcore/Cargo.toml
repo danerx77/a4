@@ -1,0 +1,11 @@
+[package]
+name = "pdfcore"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PdfForge PDF engine – parser, writer, renderer, page operations (std only)"
+
+[lib]
+name = "pdfcore"
+path = "src/lib.rs"
+doctest = false

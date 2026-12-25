@@ -1,0 +1,14 @@
+# Batch files are stored with CRLF inside git (no normalisation) so that also
+# ZIP downloads from GitHub keep the CRLF endings cmd.exe expects.
+*.bat -text
+*.cmd -text
+# Everything else stays LF.
+*.sh  text eol=lf
+*.rs  text eol=lf
+*.mjs text eol=lf
+*.js  text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md  text eol=lf
+*.json text eol=lf
+*.wasm binary

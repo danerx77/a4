@@ -1,0 +1,15 @@
+[workspace]
+members = ["crates/pdfcore", "crates/pdfcraft", "crates/pdfcraft-cli", "crates/pdfcraft-desktop"]
+resolver = "2"
+
+[workspace.package]
+version = "27.0.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

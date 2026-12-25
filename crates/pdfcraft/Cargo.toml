@@ -1,0 +1,15 @@
+[package]
+name = "pdfcraft"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PdfForge application UI written in Rust (web / wasm32 target)"
+
+[lib]
+name = "pdfcraft"
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+doctest = false
+
+[dependencies]
+pdfcore = { path = "../pdfcore" }

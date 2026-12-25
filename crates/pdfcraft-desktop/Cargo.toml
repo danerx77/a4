@@ -1,0 +1,15 @@
+[package]
+name = "pdfcraft-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PdfForge jako aplikacja desktopowa: wbudowany serwer + okno Edge/Chrome w trybie --app"
+build = "build.rs"
+
+[[bin]]
+name = "PdfForge"
+path = "src/main.rs"
+
+[dependencies]
+
+[build-dependencies]

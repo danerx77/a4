@@ -1,7 +1,0 @@
-*.bat text eol=crlf
-*.cmd text eol=crlf
-*.sh text eol=lf
-*.mjs text eol=lf
-*.cjs text eol=lf
-*.ico binary
-*.png binary

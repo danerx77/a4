@@ -1,0 +1,140 @@
+@import 'tailwindcss';
+
+/* The whole UI markup lives in the Rust sources – tell Tailwind where to look. */
+@source '../crates/pdfcraft/src/**/*.rs';
+@source '../web/index.html';
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    font-family:
+      'Inter', 'Segoe UI Variable', 'Segoe UI', ui-sans-serif, system-ui, -apple-system, 'Helvetica Neue', Arial,
+      'Noto Sans', sans-serif;
+    font-size: 13px;
+    color: #2c2c2c;
+    background: #ececec;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    background: #fff;
+  }
+
+  input[type='color'] {
+    padding: 1px;
+  }
+
+  kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  img[data-svg] {
+    display: block;
+    -webkit-user-drag: none;
+  }
+}
+
+/* --------------------------------------------------------------- scrollbars */
+
+.pc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #c2c2c2 transparent;
+}
+
+.pc-scroll::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.pc-scroll::-webkit-scrollbar-thumb {
+  background: #c2c2c2;
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-clip: content-box;
+}
+
+.pc-scroll::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+.pc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------ drag feedback */
+
+body.pc-dragging [data-card][data-drag-page] {
+  cursor: grabbing;
+}
+
+.pc-drop-target {
+  outline: 2px dashed #1473e6;
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+[data-card][draggable='true']:active {
+  cursor: grabbing;
+}
+
+/* ------------------------------------------------------------------- printing */
+
+#print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  #root,
+  #boot {
+    display: none !important;
+  }
+
+  #print-root {
+    display: block !important;
+  }
+
+  #print-root .print-page {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  #print-root .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
