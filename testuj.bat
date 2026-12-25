@@ -1,47 +1,66 @@
 @echo off
-setlocal
-chcp 65001 >nul
+setlocal EnableExtensions
+title PdfForge - testy
 cd /d "%~dp0"
 
-echo === Testy silnika PDF ===
+echo ================================================
+echo  PdfForge - testy
+echo ================================================
+echo.
+
+echo [1/5] Silnik PDF (cargo test -p pdfcore)...
 cargo test -p pdfcore
 if errorlevel 1 goto :error
-
 echo.
-echo === Testy aplikacji [komendy UI] ===
+
+echo [2/5] Aplikacja / komendy UI (cargo test -p pdfcraft)...
 cargo test -p pdfcraft
 if errorlevel 1 goto :error
+echo.
 
 where node >nul 2>nul
-if errorlevel 1 (
-  echo [uwaga] Brak Node.js - pomijam testy dymne.
-  exit /b 0
-)
+if errorlevel 1 goto :no_node
 
-echo.
-echo === Test dymny wasm ===
+echo [3/5] Test dymny wasm (tools\smoke.mjs)...
 node tools\smoke.mjs
 if errorlevel 1 goto :error
-
 echo.
-echo === Pokrycie komend UI ===
+
+echo [4/5] Pokrycie komend UI (tools\cmd-coverage.mjs)...
 node tools\cmd-coverage.mjs
 if errorlevel 1 goto :error
+echo.
 
-if exist "tools\node_modules\jsdom" (
-  echo.
-  echo === Test UI w jsdom ===
-  node tools\dom-smoke.mjs
-  if errorlevel 1 goto :error
-) else (
-  echo [uwaga] Brak jsdom - pomijam test UI [npm --prefix tools install].
-)
+if not exist "tools\node_modules\jsdom" goto :no_jsdom
 
+echo [5/5] Test UI w jsdom (tools\dom-smoke.mjs)...
+node tools\dom-smoke.mjs
+if errorlevel 1 goto :error
+goto :ok
+
+:no_jsdom
+echo [5/5] UWAGA: brak jsdom - pomijam test UI
+echo        (npm --prefix tools install)
+
+:ok
 echo.
 echo Wszystkie testy zakonczone pomyslnie.
-exit /b 0
+goto :end
+
+:no_node
+echo UWAGA: brak Node.js - pomijam testy dymne (3-5).
+goto :end
 
 :error
 echo.
-echo [blad] Testy nie powiodly sie.
+echo [BLAD] Testy nie powiodly sie - szczegoly powyzej.
+goto :fail
+
+:end
+if "%~1"=="" pause
+exit /b 0
+
+:fail
+echo.
+if "%~1"=="" pause
 exit /b 1

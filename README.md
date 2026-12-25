@@ -15,12 +15,18 @@ testów dymnych).
 
 ### Windows
 
-```bat
-przygotuj-srodowisko.bat   :: raz: instaluje cel wasm32 + paczki z tools/
-buduj.bat                  :: kompiluje wasm, buduje CSS, robi test dymny
-uruchom.bat                :: otwiera http://localhost:8000
-testuj.bat                 :: wszystkie testy (silnik, UI, wasm, jsdom)
-```
+| Plik | Co robi |
+|---|---|
+| `diagnostyka.bat` | pokazuje co jest zainstalowane (Rust, cel wasm32, Node, narzędzia, pliki `web/`) |
+| `przygotuj-srodowisko.bat` | raz: dodaje cel `wasm32-unknown-unknown` i instaluje `tools/` (Tailwind, Lucide, jsdom) |
+| `buduj.bat` | kompiluje wasm → `web/pdfcraft.wasm`, buduje CSS → `web/app.css`, robi test dymny |
+| `uruchom.bat` | odpala serwer i otwiera `http://localhost:8000` (w razie potrzeby najpierw buduje) |
+| `testuj.bat` | wszystkie testy (silnik, UI, wasm, jsdom) |
+
+Skrypty **zatrzymują się na końcu** (`pause`), więc okno nie zamyka się od razu;
+każdy błąd kończy się czytelnym komunikatem i podpowiedzią, co zrobić dalej.
+Gdy uruchamiasz je z innego skryptu, dopisz argument `nopause`, np.
+`call buduj.bat nopause`.
 
 ### Linux / macOS
 
@@ -48,7 +54,7 @@ sieci — wszystko jest w `std`) oraz Node ≥ 18 (tylko CSS/ikony/testy).
 
 ```
 .
-├── buduj.bat / uruchom.bat / testuj.bat / przygotuj-srodowisko.bat
+├── przygotuj-srodowisko.bat / buduj.bat / uruchom.bat / testuj.bat / diagnostyka.bat
 ├── build.sh / uruchom.sh
 ├── Cargo.toml                  # workspace (release: opt-level 3 + LTO)
 ├── crates/
