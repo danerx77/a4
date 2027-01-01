@@ -1,0 +1,7 @@
+Czcionki silnika Word -> PDF (wolne licencje, mozna rozpowszechniac z programem):
+- Carlito (metrycznie zgodna z Calibri) - SIL Open Font License 1.1
+- Caladea (metrycznie zgodna z Cambria) - Apache License 2.0 / SIL OFL
+- DejaVu Sans (zapas dla symboli, greki, cyrylicy) - Bitstream Vera / DejaVu License
+
+Od wersji 30 pliki czcionek pochodza z pakietow npm (@fontsource/carlito, caladea, dejavu-sans) i sa
+zamieniane na TTF przy budowaniu (scripts/vite-woff2-ttf.mjs). W tym folderze NIE musza lezec pliki .ttf.
