@@ -1,0 +1,5 @@
+Czcionki silnika Word -> PDF (wolne licencje, mozna rozpowszechniac z programem):
+- Carlito (metrycznie zgodna z Calibri) - SIL Open Font License 1.1
+- Caladea (metrycznie zgodna z Cambria) - Apache License 2.0 / SIL OFL
+- DejaVu Sans (zapas dla symboli, greki, cyrylicy) - Bitstream Vera / DejaVu License
+Bez tych plikow silnik uzywa zamiennikow i lamanie wierszy rozni sie od Worda. NIE usuwaj tego folderu przy wysylaniu na GitHuba.
